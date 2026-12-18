@@ -299,8 +299,17 @@ function getArticlePublic(id, req) {
     article.article_type = 'xcourse';
   }
   if (!article.problem_info) article.problem_info = { content: { sku_name: 'mint', questions: [] } };
-  const starRows = db.prepare('SELECT word FROM star_words').all();
-  const out = { ...article, book, user_star_words: starRows.map((r) => ({ word: r.word, word_variants: [] })) };
+  const starRows = db.prepare('SELECT word, data FROM star_words').all();
+  const out = {
+    ...article,
+    book,
+    user_star_words: starRows.map((r) => {
+      let d = {};
+      try { d = JSON.parse(r.data || '{}'); } catch {}
+      const attr = typeof d.word_attr === 'string' ? d.word_attr : JSON.stringify(d.word_attr || d || {});
+      return { word: r.word, word_attr: attr, word_variants: [] };
+    }),
+  };
   delete out.book_id_ref;
   delete out.book_version;
   return absolutize(out, baseUrl(req));
@@ -506,10 +515,15 @@ function handleApi(pathname, query, req, body) {
 
   if (card('get_user_info')) {
     return ok(absolutize({
+      id: 10001,
+      bczId: 10001,
       userId: 10001,
       user_id: 10001,
       nickname: 'Mint Reader',
       name: '薄荷读者',
+      wordLevel: 'L3',
+      wordsLevel: 'L3',
+      word_level: 'L3',
       avatar: '/static/avatar.svg',
       is_vip: true,
       isSVIP: true,
@@ -528,6 +542,45 @@ function handleApi(pathname, query, req, body) {
   if (card('membership/foreign_journal_vip_status')) return ok({ valid: false });
   if (card('membership/book_package_vip_status')) return ok({ valid: false });
   if (card('get_red_dot')) return ok({ red_dot: false, has_red_dot: false });
+  if (card('user_stat_data')) {
+    const starCount = db.prepare('SELECT COUNT(*) AS n FROM star_words').get().n;
+    const noteCount = db.prepare('SELECT COUNT(*) AS n FROM notes').get().n;
+    return ok({
+      week_read_minutes: 12,
+      week_read_word_count: 800,
+      week_read_days: 3,
+      today_read_words_count: 120,
+      total_read_minutes: 60,
+      total_read_word_count: 5000,
+      total_read_days: 7,
+      max_continuous_days: 7,
+      star_word_count: starCount,
+      total_note_count: noteCount,
+      favor_article_count: 0,
+      favor_book_package_count: 0,
+      done_count: 1,
+      done_book_count: 0,
+      user_credit: 100,
+      article_record_count: 0,
+    });
+  }
+  if (card('user_stat_detail/week')) {
+    const days = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      days.push({
+        date: d.toISOString().slice(0, 10),
+        read_minutes: i < 3 ? 10 : 0,
+        is_daka: i < 3,
+      });
+    }
+    return ok({ read_days_infos: days, week_read_minutes: 30, week_read_days: 3 });
+  }
+  if (card('user_stat_detail/month') || card('user_stat_detail_total')) {
+    return ok({ items: [], read_days_infos: [] });
+  }
+  if (card('user_read_plan/query_plan_cards')) return ok([]);
   if (card('get_survey_result')) return ok({ has_done_survey: true, read_level: 'L3', word_level: '3000', last_word_level: '3000' });
   if (card('check_migrate/mint_reading') || card('check_migrate/ireading')) return ok({ status: -1 });
   if (card('get_test_group')) return ok({});
@@ -544,7 +597,6 @@ function handleApi(pathname, query, req, body) {
       const channels = [
         { name: '推荐', url: '/free-read/recommend', order: 1 },
         { name: '互动小说', url: '/free-read/interactive-fiction', order: 2 },
-        { name: '书籍', url: '/free-read/books', order: 3 },
       ];
       return ok(channels.map((c) => ({ material: JSON.stringify(c) })));
     }
@@ -917,9 +969,53 @@ function handleApi(pathname, query, req, body) {
   if (card('submit_article_read_duration')) return ok({});
 
   if (card('get_my_bookshelf')) {
+    const itemType = query.get('item_type') || '';
     const rows = db.prepare('SELECT book_id FROM bookshelf ORDER BY created_at DESC').all();
-    const books = rows.map((r) => getBookList(req).find((b) => b.book_id === r.book_id)).filter(Boolean);
-    return ok({ books, book_packages: [], articles: [] });
+    const books = rows
+      .map((r) => getBookList(req).find((b) => b.book_id === r.book_id))
+      .filter(Boolean)
+      .map((b) => ({
+        item_type: 'books',
+        book_id: b.book_id,
+        name: b.name,
+        name_cn: b.name_cn,
+        cover_img: b.cover_img,
+        read_percent: 0,
+        book_buy_type: 0,
+        last_read_article_id: 0,
+        last_read_time: '',
+        book_reading_mode: 0,
+      }));
+    const doneIds = new Set(getKv('read_done', []).map(Number));
+    const articleRows = db.prepare('SELECT id, book_id, data FROM articles ORDER BY id DESC').all();
+    const articles = articleRows
+      .filter((r) => doneIds.has(Number(r.id)))
+      .map((r) => {
+        let a = {};
+        try { a = JSON.parse(r.data || '{}'); } catch {}
+        return {
+          item_type: 'articles',
+          book_id: Number(r.book_id || 0),
+          article_id: Number(r.id),
+          name: a.name_en || a.name || a.title || '',
+          name_cn: a.name_cn || a.title_cn || a.title || a.name || '',
+          cover_img: a.cover_img || '',
+          read_percent: 100,
+          last_read_article_id: Number(r.id),
+          last_read_time: '',
+        };
+      });
+    let items = [];
+    if (itemType === 'books') items = books;
+    else if (itemType === 'articles') items = articles;
+    else items = [...books, ...articles];
+    return ok({ page_items: items, page_over: true });
+  }
+  if (card('user_import/book/list')) {
+    return ok({ page_items: [], cur_page: 1, page_over: true, total: 0 });
+  }
+  if (card('user_import/book/quota')) {
+    return ok({ vip: true, quota_period: 'MONTHLY', limit: 10, used: 0, remaining: 10 });
   }
   if (card('add_bookshelf/books')) {
     const id = Number(query.get('collectable_id') || 0);

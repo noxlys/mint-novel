@@ -248,7 +248,16 @@ public class MainActivity extends Activity {
                 byte[] raw = readAllBytes(stream);
                 stream.close();
                 String page = new String(raw, StandardCharsets.UTF_8);
-                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase) + ";</script>";
+                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase) + ";</script>"
+                        + "<style id=\"mint-clean-style\">"
+                        + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
+                        + "</style>"
+                        + "<script>(function(){"
+                        + "var re=/(会员|VIP|开通|续费|立即领取|立即开通|试用|买单本|去支付|确认支付|微信支付|支付宝|登录|注册|购买|支付|兑换码|带读营|实体书|书票|助教|客服|¥|优惠|折扣|特价)/i;"
+                        + "function clean(){try{var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var el=all[i];if(el.children.length>0)continue;var t=(el.textContent||'').trim();if(!t||t.length>40)continue;if(re.test(t)){var box=el.closest('button,a,[role=\"tab\"],[class*=\"banner\" i],[class*=\"vip\" i],[class*=\"member\" i],[class*=\"purchase\" i],[class*=\"pay\" i],[class*=\"bar\" i],[class*=\"tab\" i],[class*=\"menu\" i]');(box||el).style.setProperty('display','none','important');}}}catch(e){}}"
+                        + "function start(){clean();try{new MutationObserver(function(){if(window.__mintCleanPending)return;window.__mintCleanPending=true;setTimeout(function(){window.__mintCleanPending=false;clean();},150);}).observe(document.body,{childList:true,subtree:true});}catch(e){}setTimeout(clean,600);setTimeout(clean,1800);setTimeout(clean,3500);}"
+                        + "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}"
+                        + "})();</script>";
                 if (page.contains("<head>")) {
                     page = page.replace("<head>", "<head>" + inject);
                 } else {

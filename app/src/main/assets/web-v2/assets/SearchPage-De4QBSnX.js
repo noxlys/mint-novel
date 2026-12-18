@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-DI1jfQZJ.js";import{w as t}from"./index-DKmyFZdA.js";var n=t();function r(){return n.jsx(e,{title:`搜索`,description:`后端暂无搜索接口，暂缓。`})}export{r as default};

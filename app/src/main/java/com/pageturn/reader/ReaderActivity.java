@@ -6,7 +6,6 @@ import android.app.Dialog;
 import android.content.ClipData;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -55,42 +54,14 @@ import java.util.Map;
 
 public class ReaderActivity extends Activity {
 
-    private static final String START_URL = "https://reading.baicizhan.com/h5/moon-reading.html";
-    private static final String V2_HOST = "appassets.androidplatform.net";
-    private static final String V2_ASSET_ROOT = "web-v2";
-    private static final String V2_START_URL = "https://appassets.androidplatform.net/web-v2/index.html";
+    private static final String APP_HOST = "appassets.androidplatform.net";
+    private static final String ASSET_ROOT = "web-v2";
+    private static final String START_URL = "https://appassets.androidplatform.net/web-v2/index.html";
     private static final String DEFAULT_API_BASE = "http://193.112.22.24:8787";
     private static final String LEGACY_API_BASE = "http://10.0.2.2:8787";
-    private static final String LOCAL_HOST = "reading.baicizhan.com";
-    private static final String CDN_HOST = "ali.bczcdn.com";
-    private static final String CDN_ASSET_PREFIX = "/moon-reading/assets/";
-    private static final String FONT_PREFIX = "/mint-reading/yzy/";
-    private static final String MINT_NATIVE_SHIM_SCRIPT = """
-            <script>(function(){
-              try{var ua=navigator.userAgent||'';Object.defineProperty(navigator,'userAgent',{get:function(){return ua+' bcz_ma_android_ireading/7990000';},configurable:true});}catch(e){}
-              function noop(){}
-              var sys={getStatusBarHeight:function(){return 0;},back:function(){try{window.history.back();}catch(e){}},exit:function(){try{window.history.back();}catch(e){}},openInWebView:function(p){try{var o=typeof p==='string'?JSON.parse(p):p;if(o&&o.url)window.location.href=o.url;}catch(e){}},setNavigationBar:noop,setCloseButtonVisibility:noop,shareEx:noop};
-              try{if(!window.bcz_system)window.bcz_system=sys;else{for(var k in sys){if(!window.bcz_system[k])window.bcz_system[k]=sys[k];}}}catch(e){window.bcz_system=sys;}
-              try{var base=window.bcz_system;window.bcz_system=new Proxy(base,{get:function(t,p){if(p in t)return t[p];if(typeof p==='string'&&p.charAt(0)!=='_')return function(){return undefined;};return undefined;},set:function(t,p,v){t[p]=v;return true;}});}catch(e){}
-            })();</script>
-            """;
-    private static final String BACK_BUTTON_SCRIPT = """
-            <script>(function(){
-              var HIDDEN=['/','/home','/my','/my-reading','/free-read','/free-read/recommend','/free-read/articles','/free-read/interactive-fiction','/free-read/books','/free-read/college','/free-read/junior'];
-              var btn=null;
-              function route(){var h=location.hash||'';var p=h.indexOf('#')===0?h.slice(1):h;p=p.split('?')[0];if(!p)p='/';if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,-1);return p;}
-              function isBackEl(el){try{var a=(el.getAttribute&&el.getAttribute('aria-label'))||'';if(a.indexOf('返回')>=0||a.toLowerCase()==='back')return true;var c=(typeof el.className==='string'?el.className:'');var toks=c.split(' ');for(var j=0;j<toks.length;j++){var t=toks[j];if(t==='back'||t==='_back'||t.indexOf('_back_')===0||t.indexOf('_backBar_')===0||t.indexOf('_backIcon_')===0||t.indexOf('_backBtn_')===0||t.indexOf('backIcon')>=0||t.indexOf('_spanIcon_')===0)return true;}}catch(e){}return false;}
-              function hasOwnBack(){var els=document.querySelectorAll('[aria-label],[class*="back" i],[class*="_spanIcon_"]');for(var i=0;i<els.length;i++){var el=els[i];if(el.id==='mint-back-btn'||!isBackEl(el))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1||r.top>180||r.left>150)continue;var cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)continue;return true;}return false;}
-              function update(){if(!document.body)return;var p=route();var show=HIDDEN.indexOf(p)===-1;if(show&&hasOwnBack())show=false;if(!btn){btn=document.createElement('div');btn.id='mint-back-btn';btn.setAttribute('role','button');btn.setAttribute('aria-label','返回');btn.style.cssText='position:fixed;top:8px;left:10px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.14);border:1px solid rgba(0,0,0,.06);display:none;align-items:center;justify-content:center;z-index:45;-webkit-tap-highlight-color:transparent;cursor:pointer;';btn.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 4.2L6.7 10L12.5 15.8" stroke="#333333" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(history.length>1){history.back();}else{location.hash='#/free-read/recommend';}});}
-                if(!btn.parentNode)document.body.appendChild(btn);var disp=show?'flex':'none';if(btn.style.display!==disp)btn.style.display=disp;}
-              function start(){update();setInterval(update,250);window.addEventListener('hashchange',update);window.addEventListener('popstate',update);}
-              if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}
-            })();</script>
-            """;
     private WebView webView;
     private ProgressBar progressBar;
     private String apiBase;
-    private boolean useV2;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private long lastUpdateCheck = 0L;
     private long dismissedVersionCode = 0L;
@@ -124,26 +95,11 @@ public class ReaderActivity extends Activity {
         }
     }
 
-    private void resolveUiVersion() {
-        SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
-        String fromIntent = getIntent() != null ? getIntent().getStringExtra("ui") : null;
-        if (fromIntent != null) {
-            fromIntent = fromIntent.trim().toLowerCase(Locale.ROOT);
-            if ("v2".equals(fromIntent) || "legacy".equals(fromIntent)) {
-                prefs.edit().putString("ui_version", fromIntent).apply();
-            }
-        }
-        // 切换完成前默认走旧版，只有显式 --es ui v2 才启用新版
-        String saved = prefs.getString("ui_version", "legacy");
-        useV2 = "v2".equals(saved);
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         resolveApiBase();
-        resolveUiVersion();
 
         Window window = getWindow();
         window.setStatusBarColor(Color.WHITE);
@@ -213,7 +169,7 @@ public class ReaderActivity extends Activity {
     }
 
     private String startUrl() {
-        String base = useV2 ? V2_START_URL : START_URL;
+        String base = START_URL;
         String hash = getIntent() != null ? getIntent().getStringExtra("start_hash") : null;
         if (hash != null && !hash.trim().isEmpty()) {
             hash = hash.trim();
@@ -265,8 +221,7 @@ public class ReaderActivity extends Activity {
             super.onReceivedError(view, request, error);
             if (request.isForMainFrame()) {
                 String url = request.getUrl() == null ? "" : request.getUrl().toString();
-                if (url.startsWith("https://" + LOCAL_HOST + "/") || url.startsWith("http://" + LOCAL_HOST + "/")
-                        || url.startsWith("https://" + V2_HOST + "/")) {
+                if (url.startsWith("https://" + APP_HOST + "/")) {
                     showOfflinePage();
                 }
             }
@@ -283,7 +238,7 @@ public class ReaderActivity extends Activity {
             if (host == null || path == null) {
                 return null;
             }
-            if (V2_HOST.equalsIgnoreCase(host)) {
+            if (APP_HOST.equalsIgnoreCase(host)) {
                 if (path.startsWith("/static/")) {
                     String qs = uri.getEncodedQuery();
                     WebResourceResponse proxied = proxyGet(apiBase + path + (qs != null ? "?" + qs : ""));
@@ -291,43 +246,12 @@ public class ReaderActivity extends Activity {
                 }
                 if (path.startsWith("/web-v2/")) {
                     String rel = path.substring("/web-v2/".length());
-                    WebResourceResponse response = serveAsset(V2_ASSET_ROOT, rel, false);
+                    WebResourceResponse response = serveAsset(rel);
                     if (response != null) {
                         return response;
                     }
                 }
                 return notFoundResponse();
-            }
-            if (LOCAL_HOST.equalsIgnoreCase(host) && path.startsWith("/h5/static/")) {
-                String rest = path.substring("/h5/static/".length());
-                String qs = uri.getEncodedQuery();
-                String target = apiBase + "/static/" + rest + (qs != null ? "?" + qs : "");
-                return proxyGet(target);
-            }
-            if (LOCAL_HOST.equalsIgnoreCase(host) && path.startsWith("/h5/")) {
-                String rel = path.substring("/h5/".length());
-                return serveAsset(rel, true);
-            }
-            if (CDN_HOST.equalsIgnoreCase(host)) {
-                if (path.startsWith(CDN_ASSET_PREFIX)) {
-                    String rel = "assets/" + path.substring(CDN_ASSET_PREFIX.length());
-                    return serveAsset(rel, false);
-                }
-                if (path.startsWith(FONT_PREFIX)) {
-                    String rel = "assets/fonts/" + path.substring(FONT_PREFIX.length());
-                    return serveAsset(rel, false);
-                }
-                if (path.startsWith("//")) {
-                    String stem = path.substring(2);
-                    WebResourceResponse response = serveAsset("assets/images/" + stem + ".png", false);
-                    if (response != null) {
-                        return response;
-                    }
-                    return serveAsset("assets/images/" + stem + ".jpg", false);
-                }
-            }
-            if ("ali.baicizhan.com".equalsIgnoreCase(host) && path.startsWith("/readin/images/")) {
-                return serveAsset("assets/images/" + path.substring("/readin/images/".length()), false);
             }
             return null;
         }
@@ -340,11 +264,7 @@ public class ReaderActivity extends Activity {
                 new ByteArrayInputStream("not found".getBytes(StandardCharsets.UTF_8)));
     }
 
-    private WebResourceResponse serveAsset(String relPath, boolean html) {
-        return serveAsset("web", relPath, true);
-    }
-
-    private WebResourceResponse serveAsset(String rootDir, String relPath, boolean legacyInject) {
+    private WebResourceResponse serveAsset(String relPath) {
         if (relPath == null || relPath.isEmpty()) {
             return null;
         }
@@ -352,7 +272,7 @@ public class ReaderActivity extends Activity {
             return null;
         }
         try {
-            InputStream stream = getAssets().open(rootDir + "/" + relPath);
+            InputStream stream = getAssets().open(ASSET_ROOT + "/" + relPath);
             String mime = mimeType(relPath);
             if ("text/html".equals(mime)) {
                 byte[] raw = readAllBytes(stream);
@@ -360,22 +280,6 @@ public class ReaderActivity extends Activity {
                 String page = new String(raw, StandardCharsets.UTF_8);
                 String inject = "<script>window.__READER_API_BASE__=" + jsString(apiBase)
                         + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>";
-                if (legacyInject) {
-                    inject += MINT_NATIVE_SHIM_SCRIPT
-                        + "<style id=\"reader-clean-style\">"
-                        + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
-                        + "button[class*=\"_buyButton_\"]{display:block!important}"
-                        + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
-                        + "[class*=\"_bottomNav_1gt4o_\"]{height:1.6rem!important}"
-                        + "</style>"
-                        + "<script>(function(){"
-                        + "var re=/(会员|VIP|开通|续费|立即领取|立即开通|试用|买单本|去支付|确认支付|微信支付|支付宝|登录|注册|购买|支付|兑换码|带读营|实体书|书票|助教|客服|¥|优惠|折扣|特价)/i;"
-                        + "function clean(){try{var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var el=all[i];if(el.children.length>0)continue;var t=(el.textContent||'').trim();if(!t||t.length>40)continue;if(re.test(t)){var box=el.closest('button,a,[role=\"tab\"],[class*=\"banner\" i],[class*=\"vip\" i],[class*=\"member\" i],[class*=\"purchase\" i],[class*=\"pay\" i],[class*=\"bar\" i],[class*=\"tab\" i],[class*=\"menu\" i]');(box||el).style.setProperty('display','none','important');}}}catch(e){}}"
-                        + "function start(){clean();try{new MutationObserver(function(){if(window.__readerCleanPending)return;window.__readerCleanPending=true;setTimeout(function(){window.__readerCleanPending=false;clean();},150);}).observe(document.body,{childList:true,subtree:true});}catch(e){}setTimeout(clean,600);setTimeout(clean,1800);setTimeout(clean,3500);}"
-                        + "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}"
-                        + "})();</script>"
-                        + BACK_BUTTON_SCRIPT;
-                }
                 if (page.contains("<head>")) {
                     page = page.replace("<head>", "<head>" + inject);
                 } else {
@@ -495,7 +399,7 @@ public class ReaderActivity extends Activity {
                 + "</style></head><body><div class='box'><div class='logo'>M</div>"
                 + "<h1>网络不可用</h1><p>请检查网络连接后重试</p>"
                 + "<button onclick='ReaderBridge.retry()'>重新加载</button></div></body></html>";
-        webView.loadDataWithBaseURL(useV2 ? V2_START_URL : START_URL, html, "text/html", "utf-8", null);
+        webView.loadDataWithBaseURL(START_URL, html, "text/html", "utf-8", null);
     }
 
     private class LocalSiteBridge {

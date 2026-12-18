@@ -14,7 +14,7 @@
 - **阅读**：文章正文、句子翻译、重点词标注、点击查词（音标 + 释义）、加入生词本、笔记、书架
 - **单词本**：收藏单词数统计、单词列表、移除
 - **互动小说**：列表 → 目录 → 对话/旁白 → 结局 → 阅读完成总结
-- **离线 H5 外壳**：H5 资源内置在 APK `assets/web/`，不依赖原服务端页面
+- **离线 H5 外壳**：H5 资源内置在 APK `assets/web-v2/`（React 前端源码在 `ui/`），不依赖原服务端页面
 - **自建后端**：书籍、文章、词典、生词、笔记、互动小说数据都在本地 SQLite
 
 ## 目录结构
@@ -25,7 +25,8 @@ mint-novel/
 │   └── src/main/
 │       ├── java/.../ReaderActivity.java
 │       ├── res/               图标、主题、字符串
-│       └── assets/web/        内置 H5 离线包（518 个文件）
+│       └── assets/web-v2/     内置 H5 离线包（ui/ 构建产物）
+├── ui/                        H5 前端源码（Vite + React + TypeScript）
 ├── server/                    自建后端（Node.js + SQLite）
 │   ├── server.js              全部接口实现（支持完整语料库）
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
@@ -106,4 +107,4 @@ export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-35、build-
 ## 开源许可与第三方素材说明
 
 - 本项目**原创代码**（Android 容器、Node.js 后端、示例数据、脚本与文档）采用 [MIT License](LICENSE)。
-- `app/src/main/assets/web/` 中的 H5 页面代码、字体与图片素材来自对原应用快照的整理，版权归原权利人所有，**不在 MIT 许可范围内**，仅用于个人学习研究，请勿商用或公开再分发。如需公开商用发布，请替换为自有 H5 实现与素材（clean-room）。
+- `app/src/main/assets/web-v2/` 是 `ui/` 的构建产物，与原创代码同样采用 [MIT License](LICENSE)。

@@ -1,9 +1,0 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="353" height="48" viewBox="0 0 353 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path id="Rectangle Copy 4" fill-rule="evenodd" clip-rule="evenodd" d="M0 24C0 10.7452 10.7452 0 24 0H329C342.255 0 353 10.7452 353 24C353 37.2548 342.255 48 329 48H24C10.7452 48 0 37.2548 0 24Z" fill="url(#paint0_linear_0_220)"/>
-<defs>
-<linearGradient id="paint0_linear_0_220" x1="0" y1="53.1428" x2="353" y2="53.1428" gradientUnits="userSpaceOnUse">
-<stop stop-color="#FBE0AA"/>
-<stop offset="1" stop-color="#EAC484"/>
-</linearGradient>
-</defs>
-</svg>

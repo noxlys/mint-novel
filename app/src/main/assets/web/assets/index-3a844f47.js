@@ -1,1 +1,0 @@
-import{r as c,j as f}from"./index-cc969bf9.js";const x=({startNum:r,endNum:t,duration:e})=>{const[i,n]=c.useState(r);return c.useEffect(()=>{if(r<=t)return;const s=r-t,l=e/s;n(r);const o=setInterval(()=>{n(a=>a<=t?(clearInterval(o),t):a-Math.max(Math.floor(s/50),2))},l);return()=>clearInterval(o)},[r,t,e]),f.jsx("span",{children:i})};export{x as N};

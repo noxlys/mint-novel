@@ -667,7 +667,7 @@ public class MainActivity extends Activity {
         final TextView percent = content.findViewById(R.id.progress_percent);
         final TextView sizeText = content.findViewById(R.id.progress_size);
 
-        versionView.setText(remoteName == null || remoteName.trim().isEmpty() ? "薄荷小说" : "v" + remoteName);
+        versionView.setText(remoteName == null || remoteName.trim().isEmpty() ? "彗星英语" : "v" + remoteName);
         bar.setIndeterminate(false);
         bar.setMax(100);
         bar.setProgress(0);

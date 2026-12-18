@@ -1,8 +1,8 @@
-# Mint Novel（薄荷小说）· 开源阅读客户端
+# 彗星英语（Comet English）· 开源阅读客户端
 
-一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置「薄荷阅读 / 互动小说」H5 离线界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
+一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置「彗星英语 / 互动小说」H5 离线界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
 
-- 应用名：薄荷小说（`com.mintnovel.app`）
+- 应用名：彗星英语（`com.mintnovel.app`）
 - Android 8.0+（minSdk 26），targetSdk 35，竖屏
 - 后端：零依赖 Node.js（需要 Node 22+，使用内置 `node:sqlite`）
 - 许可：[MIT](LICENSE)（原创代码）；H5 第三方素材说明见文末
@@ -31,7 +31,7 @@ mint-novel/
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/薄荷小说-1.0.0.apk     已构建 APK
+├── dist/彗星英语-1.0.0.apk     已构建 APK
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -67,12 +67,12 @@ python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
 
 ### 2. 安装并运行 APK
 
-- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.11，正式签名版）。
+- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.12，正式签名版）。
 - **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
 - **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
   ```sh
-  adb install -r dist/薄荷小说-1.0.0.apk
+  adb install -r dist/彗星英语-1.0.0.apk
   adb shell am start -n com.mintnovel.app/.MainActivity
   ```
 

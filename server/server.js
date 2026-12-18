@@ -1364,18 +1364,33 @@ function handleApi(pathname, query, req, body) {
       background_color: '#F2E7D5',
     });
   }
+  if (card('home/switch_mint_daily_level')) {
+    const requested = normalizeMintDailyLevel((body.json || {}).read_level);
+    if (!requested) return fail(400, 'invalid read_level');
+    setKv('mint_daily_level', requested);
+    return ok({ is_success: true, extra_info: null });
+  }
   if (card('home/today_commend')) {
-    const a = getArticlePublic(todayArticleId, req);
+    const level = getMintDailyLevel();
+    const levelInfo = MINT_DAILY_LEVELS.find((item) => item.read_level === level) || MINT_DAILY_LEVELS[2];
+    let articleId = todayArticleId;
+    try {
+      const demoBooks = db.prepare('SELECT id, data FROM books').all()
+        .map((r) => ({ id: Number(r.id), ...JSON.parse(r.data) }))
+        .filter((b) => Number(b.id) !== 201 && Number(b.reading_mode || 0) === 0)
+        .sort((a, b) => Math.abs(Number(a.grade || 0) - levelInfo.grade) - Math.abs(Number(b.grade || 0) - levelInfo.grade));
+      for (const book of demoBooks) {
+        const row = db.prepare("SELECT id FROM articles WHERE book_id = ? AND COALESCE(json_extract(data,'$.article_type'),'article') NOT IN ('interactive_version','exam_version') ORDER BY chapter, id LIMIT 1").get(book.id);
+        if (row) { articleId = Number(row.id); break; }
+      }
+    } catch {}
+    const a = getArticlePublic(articleId, req);
     const book = a.book;
     return ok({
       current_time: now(),
-      read_level_assessment: 'L3',
-      cur_mint_daily_level: 'L3',
-      mint_daily_levels: [
-        { read_level: 'L1', display_name: '0-0.5k', order: 1 },
-        { read_level: 'L2', display_name: '0.5-1k', order: 2 },
-        { read_level: 'L3', display_name: '1-2k', order: 3 },
-      ],
+      read_level_assessment: level,
+      cur_mint_daily_level: level,
+      mint_daily_levels: MINT_DAILY_LEVELS.map(({ read_level, display_name, order }) => ({ read_level, display_name, order })),
       today_article: [{
         article_id: a.id,
         sku_chapter_id: 0,

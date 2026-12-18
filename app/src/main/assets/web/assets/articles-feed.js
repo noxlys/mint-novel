@@ -61,7 +61,7 @@ function ArticleCard({ item, isLatest, onOpen }) {
 
   return h('div', {
     className: 'mint-article-card',
-    onClick: () => onOpen(item.article_id),
+    onClick: () => onOpen(item),
     style: {
       background: '#FFFFFF', border: '1px solid #F2F2F2', borderRadius: 6,
       boxShadow: '0 4px 8px rgba(0,0,0,0.04)', padding: '14px 12px', marginBottom: 14, cursor: 'pointer',
@@ -266,9 +266,10 @@ export default function ArticlesFeed() {
     load();
   }, [load]);
 
-  const openArticle = React.useCallback((articleId) => {
-    if (!articleId) return;
-    navigate(`/reading-article?articleId=${articleId}`);
+  const openArticle = React.useCallback((item) => {
+    if (!item || !item.article_id) return;
+    if (item.book_id) navigate(`/book-detail?bookId=${item.book_id}&articleId=${item.article_id}`);
+    else navigate(`/reading-article?articleId=${item.article_id}`);
   }, [navigate]);
 
   const sections = React.useMemo(() => {
@@ -364,9 +365,10 @@ export function ArticleCategory() {
     load();
   }, [load]);
 
-  const openArticle = React.useCallback((articleId) => {
-    if (!articleId) return;
-    navigate(`/reading-article?articleId=${articleId}`);
+  const openArticle = React.useCallback((item) => {
+    if (!item || !item.article_id) return;
+    if (item.book_id) navigate(`/book-detail?bookId=${item.book_id}&articleId=${item.article_id}`);
+    else navigate(`/reading-article?articleId=${item.article_id}`);
   }, [navigate]);
 
   const goBack = React.useCallback(() => {

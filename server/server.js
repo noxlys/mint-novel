@@ -214,6 +214,7 @@ function getBookPublic(id, req) {
     thumbnail_img: meta.thumbnail_img || meta.cover_img || '',
     intro: meta.intro || meta.intro_detail || '',
     tags: meta.tags || [],
+    made_type: meta.made_type || meta.madeType || '原版',
     option_tags: info.option_tags,
     buy_status: readable ? Number(meta.buy_status || 1) : 0,
     readable,

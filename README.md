@@ -60,7 +60,7 @@ python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db 
 
 ### 2. 安装并运行 APK
 
-- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.5）。
+- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.6，正式签名版）。
 - **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
 - **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
@@ -79,9 +79,11 @@ python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db 
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-35、build-tools 35.0.0、JDK 17
-./gradlew assembleDebug
-# 产物：app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
 ```
+
+发布签名配置位于根目录 `keystore.properties`，密钥库为 `release/mint-novel-release.jks`（alias：`mintnovel`，有效期 10000 天）。`assembleRelease` 会自动使用该签名；证书 SHA-256：`0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。
 
 ## 已去除的内容
 

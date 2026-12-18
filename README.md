@@ -1,6 +1,6 @@
 # 彗星英语（Comet English）· 开源阅读客户端
 
-一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置离线 H5 阅读界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
+一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：界面已用 **Kotlin + Jetpack Compose** 原生重写，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。React H5 版本保留为调试/兜底入口。
 
 - 应用名：彗星英语（`com.pageturn.reader`）
 - Android 8.0+（minSdk 26），targetSdk 35，竖屏
@@ -14,19 +14,26 @@
 - **阅读**：文章正文、句子翻译、重点词标注、点击查词（音标 + 释义）、加入生词本、笔记、书架
 - **单词本**：收藏单词数统计、单词列表、移除
 - **互动小说**：列表 → 目录 → 对话/旁白 → 结局 → 阅读完成总结
-- **离线 H5 外壳**：H5 资源内置在 APK `assets/web-v2/`（React 前端源码在 `ui/`），不依赖原服务端页面
+- **Kotlin + Compose 原生界面**：17 个路由全部原生实现（`app/src/main/java/com/pageturn/reader/`）；默认入口为 `MainActivity`
+- **H5 兜底入口**：React 版源码在 `ui/`，构建产物在 `assets/web-v2/`；如需对照网页版，可用 `adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web`
+- **应用内更新**：原生 `UpdateManager` + Compose 弹窗，前台每 30 秒检查 `/api/app/version`
 - **自建后端**：书籍、文章、词典、生词、笔记、互动小说数据都在本地 SQLite
 
 ## 目录结构
 
 ```
 mint-novel/
-├── app/                       Android 工程（Java + WebView 容器）
+├── app/                       Android 工程（Kotlin + Compose 原生 + WebView 兜底）
 │   └── src/main/
-│       ├── java/.../ReaderActivity.java
+│       ├── java/com/pageturn/reader/
+│       │   ├── reader/feature/  原生页面（首页、书架、阅读器、互动小说等 17 个路由）
+│       │   ├── reader/data/     接口与 mapper
+│       │   ├── reader/core/     网络、缓存、设置、更新
+│       │   └── app/             MainActivity、路由、导航、主题
+│       ├── java/.../ReaderActivity.java   WebView 外壳（兜底入口）
 │       ├── res/               图标、主题、字符串
 │       └── assets/web-v2/     内置 H5 离线包（ui/ 构建产物）
-├── ui/                        H5 前端源码（Vite + React + TypeScript）
+├── ui/                        React H5 源码（规格与兜底；含 golden 测试）
 ├── server/                    自建后端（Node.js + SQLite）
 │   ├── server.js              全部接口实现（支持完整语料库）
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
@@ -70,26 +77,37 @@ python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 
 - **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 0.0.1，正式签名版）。
 - **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
-- **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
+- **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可（入口为 `MainActivity`）：
 
   ```sh
   adb install -r dist/彗星英语-0.0.1.apk
-  adb shell am start -n com.pageturn.reader/.ReaderActivity
+  adb shell am start -n com.pageturn.reader/.app.MainActivity
   ```
 
 - **临时指定其他后端**（会持久化记住）：
 
   ```sh
-  adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
+  adb shell am start -n com.pageturn.reader/.app.MainActivity --es api_base http://192.168.1.100:8787
   ```
+
+- **打开网页版对照 / 兜底**：
+
+  ```sh
+  adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web --es api_base http://192.168.1.100:8787
+  ```
+  网页版页面按旧方式访问；原生页面统一由 `MainActivity` 承载。
 
 ### 3. 自行构建 APK
 
 ```sh
-export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-35、build-tools 35.0.0、JDK 17
-./gradlew assembleRelease
+export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-36、build-tools 36.x、JDK 17
+./gradlew assembleDebug                    # 调试包（默认入口 MainActivity）
+./gradlew testDebugUnitTest                # 单元测试 + golden 契约测试
+./gradlew assembleRelease                  # 开启 R8 的正式包
 # 产物：app/build/outputs/apk/release/app-release.apk
 ```
+
+与 React 侧的 mapper 契约测试：修改 `ui/src/api/*.ts` 后，在 `ui/` 下执行 `npm run golden` 重新生成 `ui/src/api/__golden__/*.golden.json`，再跑 `./gradlew testDebugUnitTest` 校验 Kotlin 端输出一致。
 
 发布签名配置位于根目录 `keystore.properties`，密钥库为 `release/mint-novel-release.jks`（alias：`mintnovel`，有效期 10000 天）。`assembleRelease` 会自动使用该签名；证书 SHA-256：`0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。
 

@@ -283,7 +283,8 @@ public class MainActivity extends Activity {
                 byte[] raw = readAllBytes(stream);
                 stream.close();
                 String page = new String(raw, StandardCharsets.UTF_8);
-                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase) + ";</script>"
+                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase)
+                        + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>"
                         + "<style id=\"mint-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
@@ -306,11 +307,21 @@ public class MainActivity extends Activity {
             WebResourceResponse response = new WebResourceResponse(mime, encoding, stream);
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", "public, max-age=31536000");
+            boolean refreshable = "text/html".equals(mime) || "application/javascript".equals(mime) || "text/css".equals(mime) || "application/json".equals(mime);
+            headers.put("Cache-Control", refreshable ? "no-cache" : "public, max-age=31536000");
             response.setResponseHeaders(headers);
             return response;
         } catch (IOException e) {
             return null;
+        }
+    }
+
+    private String appVersionName() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "" : info.versionName;
+        } catch (Exception e) {
+            return "";
         }
     }
 

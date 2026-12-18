@@ -61,6 +61,28 @@ public class MainActivity extends Activity {
     private static final String CDN_HOST = "ali.bczcdn.com";
     private static final String CDN_ASSET_PREFIX = "/moon-reading/assets/";
     private static final String MINT_FONT_PREFIX = "/mint-reading/yzy/";
+    private static final String MINT_NATIVE_SHIM_SCRIPT = """
+            <script>(function(){
+              try{var ua=navigator.userAgent||'';Object.defineProperty(navigator,'userAgent',{get:function(){return ua+' bcz_ma_android_ireading/7990000';},configurable:true});}catch(e){}
+              function noop(){}
+              var sys={getStatusBarHeight:function(){return 0;},back:function(){try{window.history.back();}catch(e){}},exit:function(){try{window.history.back();}catch(e){}},openInWebView:function(p){try{var o=typeof p==='string'?JSON.parse(p):p;if(o&&o.url)window.location.href=o.url;}catch(e){}},setNavigationBar:noop,setCloseButtonVisibility:noop,shareEx:noop};
+              try{if(!window.bcz_system)window.bcz_system=sys;else{for(var k in sys){if(!window.bcz_system[k])window.bcz_system[k]=sys[k];}}}catch(e){window.bcz_system=sys;}
+              try{var base=window.bcz_system;window.bcz_system=new Proxy(base,{get:function(t,p){if(p in t)return t[p];if(typeof p==='string'&&p.charAt(0)!=='_')return function(){return undefined;};return undefined;},set:function(t,p,v){t[p]=v;return true;}});}catch(e){}
+            })();</script>
+            """;
+    private static final String BACK_BUTTON_SCRIPT = """
+            <script>(function(){
+              var HIDDEN=['/','/home','/my','/my-reading','/free-read','/free-read/recommend','/free-read/articles','/free-read/interactive-fiction','/free-read/books','/free-read/college','/free-read/junior'];
+              var btn=null;
+              function route(){var h=location.hash||'';var p=h.indexOf('#')===0?h.slice(1):h;p=p.split('?')[0];if(!p)p='/';if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,-1);return p;}
+              function isBackEl(el){try{var a=(el.getAttribute&&el.getAttribute('aria-label'))||'';if(a.indexOf('返回')>=0||a.toLowerCase()==='back')return true;var c=(typeof el.className==='string'?el.className:'');var toks=c.split(' ');for(var j=0;j<toks.length;j++){var t=toks[j];if(t==='back'||t==='_back'||t.indexOf('_back_')===0||t.indexOf('_backBar_')===0||t.indexOf('_backIcon_')===0||t.indexOf('_backBtn_')===0||t.indexOf('backIcon')>=0||t.indexOf('_spanIcon_')===0)return true;}}catch(e){}return false;}
+              function hasOwnBack(){var els=document.querySelectorAll('[aria-label],[class*="back" i],[class*="_spanIcon_"]');for(var i=0;i<els.length;i++){var el=els[i];if(el.id==='mint-back-btn'||!isBackEl(el))continue;var r=el.getBoundingClientRect();if(r.width<1||r.height<1||r.top>180||r.left>150)continue;var cs=getComputedStyle(el);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)continue;return true;}return false;}
+              function update(){if(!document.body)return;var p=route();var show=HIDDEN.indexOf(p)===-1;if(show&&hasOwnBack())show=false;if(!btn){btn=document.createElement('div');btn.id='mint-back-btn';btn.setAttribute('role','button');btn.setAttribute('aria-label','返回');btn.style.cssText='position:fixed;top:8px;left:10px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.14);border:1px solid rgba(0,0,0,.06);display:none;align-items:center;justify-content:center;z-index:45;-webkit-tap-highlight-color:transparent;cursor:pointer;';btn.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 4.2L6.7 10L12.5 15.8" stroke="#333333" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(history.length>1){history.back();}else{location.hash='#/free-read/recommend';}});}
+                if(!btn.parentNode)document.body.appendChild(btn);var disp=show?'flex':'none';if(btn.style.display!==disp)btn.style.display=disp;}
+              function start(){update();setInterval(update,250);window.addEventListener('hashchange',update);window.addEventListener('popstate',update);}
+              if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}
+            })();</script>
+            """;
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -291,6 +313,7 @@ public class MainActivity extends Activity {
                 String page = new String(raw, StandardCharsets.UTF_8);
                 String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase)
                         + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>"
+                        + MINT_NATIVE_SHIM_SCRIPT
                         + "<style id=\"mint-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
@@ -301,7 +324,8 @@ public class MainActivity extends Activity {
                         + "function clean(){try{var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var el=all[i];if(el.children.length>0)continue;var t=(el.textContent||'').trim();if(!t||t.length>40)continue;if(re.test(t)){var box=el.closest('button,a,[role=\"tab\"],[class*=\"banner\" i],[class*=\"vip\" i],[class*=\"member\" i],[class*=\"purchase\" i],[class*=\"pay\" i],[class*=\"bar\" i],[class*=\"tab\" i],[class*=\"menu\" i]');(box||el).style.setProperty('display','none','important');}}}catch(e){}}"
                         + "function start(){clean();try{new MutationObserver(function(){if(window.__mintCleanPending)return;window.__mintCleanPending=true;setTimeout(function(){window.__mintCleanPending=false;clean();},150);}).observe(document.body,{childList:true,subtree:true});}catch(e){}setTimeout(clean,600);setTimeout(clean,1800);setTimeout(clean,3500);}"
                         + "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}"
-                        + "})();</script>";
+                        + "})();</script>"
+                        + BACK_BUTTON_SCRIPT;
                 if (page.contains("<head>")) {
                     page = page.replace("<head>", "<head>" + inject);
                 } else {

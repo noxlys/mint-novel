@@ -1,0 +1,64 @@
+package com.pageturn.reader.app
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.staticCompositionLocalOf
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
+import com.pageturn.reader.BuildConfig
+import com.pageturn.reader.ReaderActivity
+import com.pageturn.reader.core.network.ApiClient
+import com.pageturn.reader.core.prefs.AppPrefs
+import com.pageturn.reader.core.query.QueryCache
+import com.pageturn.reader.data.UserApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
+
+/** 手写依赖图（不引入 DI 框架）。 */
+class AppGraph(context: Context) {
+    val appContext: Context = context.applicationContext
+    val prefs = AppPrefs(appContext)
+    val okHttpClient: OkHttpClient = OkHttpClient.Builder().build()
+    val apiClient = ApiClient(
+        http = okHttpClient,
+        apiBase = { prefs.apiBase() },
+        debugBuild = BuildConfig.DEBUG,
+    )
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val queryCache = QueryCache(cacheScope)
+
+    val userApi = UserApi(apiClient)
+
+    /** 过渡期兜底：原生尚未实现的页面交给 v2 网页版（force_web 不改变用户的版本开关）。 */
+    fun openWeb(context: Context, path: String) {
+        val intent = Intent(context, ReaderActivity::class.java).apply {
+            putExtra("force_web", true)
+            putExtra("api_base", prefs.apiBase())
+            putExtra("start_hash", path)
+        }
+        context.startActivity(intent)
+    }
+}
+
+class ReaderApp : Application(), SingletonImageLoader.Factory {
+    lateinit var graph: AppGraph
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        graph = AppGraph(this)
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+    }
+}
+
+val LocalAppGraph = staticCompositionLocalOf<AppGraph> { error("AppGraph 未提供") }

@@ -1,0 +1,45 @@
+package com.pageturn.reader.core.prefs
+
+import android.content.Context
+
+/**
+ * 与 WebView 外壳（ReaderActivity.java）共用 SharedPreferences `reader`：
+ * - api_base：后端地址
+ * - ui：版本开关（web | native），K5 前默认 web
+ */
+class AppPrefs(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun resolveApiBase(intentApiBase: String?): String {
+        var base: String
+        if (!intentApiBase.isNullOrBlank()) {
+            base = intentApiBase.trim()
+            prefs.edit().putString(KEY_API_BASE, base).apply()
+        } else {
+            base = prefs.getString(KEY_API_BASE, DEFAULT_API_BASE) ?: DEFAULT_API_BASE
+            if (base == LEGACY_API_BASE) {
+                base = DEFAULT_API_BASE
+                prefs.edit().putString(KEY_API_BASE, base).apply()
+            }
+        }
+        return base.trimEnd('/')
+    }
+
+    fun apiBase(): String = resolveApiBase(null)
+
+    fun setUiVersion(version: String) {
+        prefs.edit().putString(KEY_UI, version).apply()
+    }
+
+    fun uiVersion(): String = prefs.getString(KEY_UI, UI_WEB) ?: UI_WEB
+
+    companion object {
+        const val PREFS_NAME = "reader"
+        const val KEY_API_BASE = "api_base"
+        const val KEY_UI = "ui"
+        const val DEFAULT_API_BASE = "http://193.112.22.24:8787"
+        const val LEGACY_API_BASE = "http://10.0.2.2:8787"
+        const val UI_WEB = "web"
+        const val UI_NATIVE = "native"
+    }
+}

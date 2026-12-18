@@ -10,4 +10,9 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
+    <style name="NativeTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorPrimary">#00B4AA</item>
+        <item name="android:colorAccent">#00B4AA</item>
+    </style>
 </resources>

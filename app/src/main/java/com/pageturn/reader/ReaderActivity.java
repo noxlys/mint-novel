@@ -37,6 +37,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.pageturn.reader.app.MainActivity;
+
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -100,6 +102,27 @@ public class ReaderActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         resolveApiBase();
+
+        android.content.SharedPreferences readerPrefs = getSharedPreferences("reader", MODE_PRIVATE);
+        String uiExtra = getIntent() != null ? getIntent().getStringExtra("ui") : null;
+        boolean forceWeb = getIntent() != null && getIntent().getBooleanExtra("force_web", false);
+        if (!forceWeb && uiExtra != null && !uiExtra.trim().isEmpty()) {
+            String ui = uiExtra.trim().toLowerCase(Locale.US);
+            if ("native".equals(ui) || "web".equals(ui)) {
+                readerPrefs.edit().putString("ui", ui).apply();
+            }
+        }
+        if (!forceWeb && "native".equals(readerPrefs.getString("ui", "web"))) {
+            Intent nativeIntent = new Intent(this, MainActivity.class);
+            nativeIntent.putExtra("api_base", apiBase);
+            String hash = getIntent() != null ? getIntent().getStringExtra("start_hash") : null;
+            if (hash != null && !hash.trim().isEmpty()) {
+                nativeIntent.putExtra("start_hash", hash.trim());
+            }
+            startActivity(nativeIntent);
+            finish();
+            return;
+        }
 
         Window window = getWindow();
         window.setStatusBarColor(Color.WHITE);

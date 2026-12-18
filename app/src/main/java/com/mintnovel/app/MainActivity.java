@@ -62,7 +62,9 @@ public class MainActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private long lastUpdateCheck = 0L;
     private long dismissedVersionCode = 0L;
+    private long promptedVersionCode = 0L;
     private boolean updateDialogShowing = false;
+    private boolean updateDownloading = false;
     private File pendingApk;
     private final Runnable updateCheckRunnable = new Runnable() {
         @Override
@@ -452,7 +454,7 @@ public class MainActivity extends Activity {
     }
 
     private void maybeCheckForUpdate() {
-        if (updateDialogShowing) {
+        if (updateDialogShowing || updateDownloading) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -489,7 +491,7 @@ public class MainActivity extends Activity {
                     final long expectedSize = data.optLong("size", 0L);
                     PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
                     long currentCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-                    if (remoteCode > currentCode && remoteCode != dismissedVersionCode) {
+                    if (remoteCode > currentCode && remoteCode != dismissedVersionCode && remoteCode != promptedVersionCode) {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -509,9 +511,10 @@ public class MainActivity extends Activity {
 
     private void showUpdateDialog(final long remoteCode, final String remoteName, final String notes,
                                   final String apkUrl, final long expectedSize) {
-        if (isFinishing() || updateDialogShowing) {
+        if (isFinishing() || updateDialogShowing || updateDownloading) {
             return;
         }
+        promptedVersionCode = remoteCode;
         updateDialogShowing = true;
         String message = notes == null || notes.trim().isEmpty() ? "发现新版本，是否立即更新？" : notes.trim();
         new AlertDialog.Builder(this)
@@ -521,6 +524,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
                         updateDialogShowing = false;
+                        updateDownloading = true;
                         downloadAndInstall(apkUrl, expectedSize);
                     }
                 })
@@ -528,6 +532,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
                         dismissedVersionCode = remoteCode;
+                        promptedVersionCode = remoteCode;
                         updateDialogShowing = false;
                     }
                 })
@@ -535,6 +540,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onCancel(android.content.DialogInterface dialog) {
                         dismissedVersionCode = remoteCode;
+                        promptedVersionCode = remoteCode;
                         updateDialogShowing = false;
                     }
                 })
@@ -604,6 +610,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            updateDownloading = false;
                             progress.dismiss();
                             installApk(apkFile);
                         }
@@ -615,6 +622,8 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            updateDownloading = false;
+                            promptedVersionCode = 0L;
                             progress.dismiss();
                             Toast.makeText(MainActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
                         }

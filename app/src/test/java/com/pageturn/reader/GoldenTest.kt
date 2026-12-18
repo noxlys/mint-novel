@@ -1,8 +1,18 @@
 package com.pageturn.reader
 
 import com.pageturn.reader.core.network.ApiJson
+import com.pageturn.reader.data.HomeApi
+import com.pageturn.reader.data.ShelfApi
+import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.UserApi
+import com.pageturn.reader.data.model.BookBrief
+import com.pageturn.reader.data.model.DailyFreeBook
+import com.pageturn.reader.data.model.DailyQuote
+import com.pageturn.reader.data.model.PageResult
+import com.pageturn.reader.data.model.StoryBooksData
+import com.pageturn.reader.data.model.TodayCommend
 import com.pageturn.reader.data.model.UserInfo
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -41,5 +51,64 @@ class GoldenTest {
         val api = UserApi(TestFixtures.apiClient("get_user_info.json"))
         val actual = api.getUserInfo()
         assertGolden("get_user_info", ApiJson.encodeToJsonElement(UserInfo.serializer(), actual))
+    }
+
+    @Test
+    fun homeTodayCommend() = runBlocking {
+        val api = HomeApi(TestFixtures.apiClient("home__today_commend.json"))
+        val actual = api.getTodayCommend()
+        assertGolden("home_today_commend", ApiJson.encodeToJsonElement(TodayCommend.serializer(), actual))
+    }
+
+    @Test
+    fun homeBookLists() = runBlocking {
+        val serializer = ListSerializer(BookBrief.serializer())
+        assertGolden(
+            "home_hot_read_books",
+            ApiJson.encodeToJsonElement(serializer, HomeApi(TestFixtures.apiClient("home__hot_read_books.json")).getHotReadBooks()),
+        )
+        assertGolden(
+            "home_recommend_novels",
+            ApiJson.encodeToJsonElement(serializer, HomeApi(TestFixtures.apiClient("home__recommend_novels.json")).getRecommendNovels()),
+        )
+        assertGolden(
+            "home_monthly_top_novels",
+            ApiJson.encodeToJsonElement(serializer, HomeApi(TestFixtures.apiClient("home__monthly_top_novels.json")).getMonthlyTopNovels()),
+        )
+        assertGolden(
+            "home_book_friend_recommend",
+            ApiJson.encodeToJsonElement(serializer, HomeApi(TestFixtures.apiClient("home__book_friend_recommend.json")).getBookFriendRecommend()),
+        )
+    }
+
+    @Test
+    fun homeDailyQuote() = runBlocking {
+        val api = HomeApi(TestFixtures.apiClient("home__daily_quote.json"))
+        val actual = api.getDailyQuote()!!
+        assertGolden("home_daily_quote", ApiJson.encodeToJsonElement(DailyQuote.serializer(), actual))
+    }
+
+    @Test
+    fun homeDailyFreeBook() = runBlocking {
+        val api = HomeApi(TestFixtures.apiClient("home__daily_free_book.json"))
+        val actual = api.getDailyFreeBook()!!
+        assertGolden("home_daily_free_book", ApiJson.encodeToJsonElement(DailyFreeBook.serializer(), actual))
+    }
+
+    @Test
+    fun myBookshelf() = runBlocking {
+        val api = ShelfApi(TestFixtures.apiClient("get_my_bookshelf.json"))
+        val actual = api.getMyBookshelf()
+        assertGolden(
+            "get_my_bookshelf",
+            ApiJson.encodeToJsonElement(PageResult.serializer(BookBrief.serializer()), actual),
+        )
+    }
+
+    @Test
+    fun storyBooks() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("interactive_story__books.json"))
+        val actual = api.getStoryBooks()
+        assertGolden("interactive_story_books", ApiJson.encodeToJsonElement(StoryBooksData.serializer(), actual))
     }
 }

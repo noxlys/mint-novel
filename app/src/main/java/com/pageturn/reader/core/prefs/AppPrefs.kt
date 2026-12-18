@@ -25,7 +25,11 @@ class AppPrefs(context: Context) {
         return base.trimEnd('/')
     }
 
-    fun apiBase(): String = resolveApiBase(null)
+    /** 读取当前已保存的后端地址；旧值迁移只在启动解析（resolveApiBase）时做一次。 */
+    fun apiBase(): String {
+        val base = prefs.getString(KEY_API_BASE, DEFAULT_API_BASE) ?: DEFAULT_API_BASE
+        return base.trimEnd('/')
+    }
 
     fun setUiVersion(version: String) {
         prefs.edit().putString(KEY_UI, version).apply()

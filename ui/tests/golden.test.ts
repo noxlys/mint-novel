@@ -3,6 +3,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getUserInfo } from '../src/api/user'
+import {
+  getBookFriendRecommend,
+  getDailyFreeBook,
+  getDailyQuote,
+  getHotReadBooks,
+  getMonthlyTopNovels,
+  getRecommendNovels,
+  getTodayCommend,
+} from '../src/api/home'
+import { getMyBookshelf } from '../src/api/shelf'
+import { getStoryBooks } from '../src/api/story'
 
 /**
  * 双端一致测试（golden）：
@@ -24,6 +35,19 @@ interface GoldenCase {
 
 const CASES: GoldenCase[] = [
   { name: 'get_user_info', fixture: 'get_user_info.json', run: () => getUserInfo() },
+  { name: 'home_today_commend', fixture: 'home__today_commend.json', run: () => getTodayCommend() },
+  { name: 'home_hot_read_books', fixture: 'home__hot_read_books.json', run: () => getHotReadBooks() },
+  { name: 'home_recommend_novels', fixture: 'home__recommend_novels.json', run: () => getRecommendNovels() },
+  { name: 'home_monthly_top_novels', fixture: 'home__monthly_top_novels.json', run: () => getMonthlyTopNovels() },
+  {
+    name: 'home_book_friend_recommend',
+    fixture: 'home__book_friend_recommend.json',
+    run: () => getBookFriendRecommend(),
+  },
+  { name: 'home_daily_quote', fixture: 'home__daily_quote.json', run: () => getDailyQuote() },
+  { name: 'home_daily_free_book', fixture: 'home__daily_free_book.json', run: () => getDailyFreeBook() },
+  { name: 'get_my_bookshelf', fixture: 'get_my_bookshelf.json', run: () => getMyBookshelf() },
+  { name: 'interactive_story_books', fixture: 'interactive_story__books.json', run: () => getStoryBooks() },
 ]
 
 export function normalizeGolden(value: unknown): unknown {

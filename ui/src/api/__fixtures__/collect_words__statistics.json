@@ -1,0 +1,12 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "star_words_count": 0,
+    "statistic_overall": {
+      "learned": 0,
+      "learning": 0,
+      "not_learned": 0
+    }
+  }
+}

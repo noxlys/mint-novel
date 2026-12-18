@@ -1,0 +1,28 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "id": 10001,
+    "bczId": 10001,
+    "userId": 10001,
+    "user_id": 10001,
+    "nickname": "Mint Reader",
+    "name": "薄荷读者",
+    "wordLevel": "L3",
+    "wordsLevel": "L3",
+    "word_level": "L3",
+    "avatar": "/h5/static/avatar.svg",
+    "is_vip": true,
+    "isSVIP": true,
+    "is_vip_for_old_mint": true,
+    "vip_expire": "2099-12-31 23:59:59",
+    "vip_expire_time": "2099-12-31 23:59:59",
+    "newer_discount_expire": null,
+    "is_try_vip": false,
+    "try_vip_expire": null,
+    "buy_term_count": 0,
+    "marketing_online": false,
+    "hasForeignCourse": false,
+    "isContinuousLearningExpUser": true
+  }
+}

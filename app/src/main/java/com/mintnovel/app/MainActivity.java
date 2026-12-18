@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.ClipData;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -55,6 +56,9 @@ import java.util.Map;
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://reading.baicizhan.com/h5/moon-reading.html";
+    private static final String V2_HOST = "appassets.androidplatform.net";
+    private static final String V2_ASSET_ROOT = "web-v2";
+    private static final String V2_START_URL = "https://appassets.androidplatform.net/web-v2/index.html";
     private static final String DEFAULT_API_BASE = "http://193.112.22.24:8787";
     private static final String LEGACY_API_BASE = "http://10.0.2.2:8787";
     private static final String LOCAL_HOST = "reading.baicizhan.com";
@@ -87,6 +91,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ProgressBar progressBar;
     private String apiBase;
+    private boolean useV2;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private long lastUpdateCheck = 0L;
     private long dismissedVersionCode = 0L;
@@ -120,11 +125,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void resolveUiVersion() {
+        SharedPreferences prefs = getSharedPreferences("mint", MODE_PRIVATE);
+        String fromIntent = getIntent() != null ? getIntent().getStringExtra("ui") : null;
+        if (fromIntent != null) {
+            fromIntent = fromIntent.trim().toLowerCase(Locale.ROOT);
+            if ("v2".equals(fromIntent) || "legacy".equals(fromIntent)) {
+                prefs.edit().putString("ui_version", fromIntent).apply();
+            }
+        }
+        // 切换完成前默认走旧版，只有显式 --es ui v2 才启用新版
+        String saved = prefs.getString("ui_version", "legacy");
+        useV2 = "v2".equals(saved);
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         resolveApiBase();
+        resolveUiVersion();
 
         Window window = getWindow();
         window.setStatusBarColor(Color.WHITE);
@@ -194,15 +214,16 @@ public class MainActivity extends Activity {
     }
 
     private String startUrl() {
+        String base = useV2 ? V2_START_URL : START_URL;
         String hash = getIntent() != null ? getIntent().getStringExtra("start_hash") : null;
         if (hash != null && !hash.trim().isEmpty()) {
             hash = hash.trim();
             if (!hash.startsWith("#")) {
                 hash = "#" + hash;
             }
-            return START_URL + hash;
+            return base + hash;
         }
-        return START_URL;
+        return base;
     }
 
     private int dp(int value) {
@@ -245,7 +266,8 @@ public class MainActivity extends Activity {
             super.onReceivedError(view, request, error);
             if (request.isForMainFrame()) {
                 String url = request.getUrl() == null ? "" : request.getUrl().toString();
-                if (url.startsWith("https://" + LOCAL_HOST + "/") || url.startsWith("http://" + LOCAL_HOST + "/")) {
+                if (url.startsWith("https://" + LOCAL_HOST + "/") || url.startsWith("http://" + LOCAL_HOST + "/")
+                        || url.startsWith("https://" + V2_HOST + "/")) {
                     showOfflinePage();
                 }
             }
@@ -261,6 +283,21 @@ public class MainActivity extends Activity {
             String path = uri.getPath();
             if (host == null || path == null) {
                 return null;
+            }
+            if (V2_HOST.equalsIgnoreCase(host)) {
+                if (path.startsWith("/static/")) {
+                    String qs = uri.getEncodedQuery();
+                    WebResourceResponse proxied = proxyGet(apiBase + path + (qs != null ? "?" + qs : ""));
+                    return proxied != null ? proxied : notFoundResponse();
+                }
+                if (path.startsWith("/web-v2/")) {
+                    String rel = path.substring("/web-v2/".length());
+                    WebResourceResponse response = serveAsset(V2_ASSET_ROOT, rel, false);
+                    if (response != null) {
+                        return response;
+                    }
+                }
+                return notFoundResponse();
             }
             if (LOCAL_HOST.equalsIgnoreCase(host) && path.startsWith("/h5/static/")) {
                 String rest = path.substring("/h5/static/".length());
@@ -297,7 +334,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    private WebResourceResponse notFoundResponse() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers,
+                new ByteArrayInputStream("not found".getBytes(StandardCharsets.UTF_8)));
+    }
+
     private WebResourceResponse serveAsset(String relPath, boolean html) {
+        return serveAsset("web", relPath, true);
+    }
+
+    private WebResourceResponse serveAsset(String rootDir, String relPath, boolean legacyInject) {
         if (relPath == null || relPath.isEmpty()) {
             return null;
         }
@@ -305,15 +353,16 @@ public class MainActivity extends Activity {
             return null;
         }
         try {
-            InputStream stream = getAssets().open("web/" + relPath);
+            InputStream stream = getAssets().open(rootDir + "/" + relPath);
             String mime = mimeType(relPath);
             if ("text/html".equals(mime)) {
                 byte[] raw = readAllBytes(stream);
                 stream.close();
                 String page = new String(raw, StandardCharsets.UTF_8);
                 String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase)
-                        + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>"
-                        + MINT_NATIVE_SHIM_SCRIPT
+                        + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>";
+                if (legacyInject) {
+                    inject += MINT_NATIVE_SHIM_SCRIPT
                         + "<style id=\"mint-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
@@ -326,6 +375,7 @@ public class MainActivity extends Activity {
                         + "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}"
                         + "})();</script>"
                         + BACK_BUTTON_SCRIPT;
+                }
                 if (page.contains("<head>")) {
                     page = page.replace("<head>", "<head>" + inject);
                 } else {
@@ -445,7 +495,7 @@ public class MainActivity extends Activity {
                 + "</style></head><body><div class='box'><div class='logo'>M</div>"
                 + "<h1>网络不可用</h1><p>请检查网络连接后重试</p>"
                 + "<button onclick='MintNovel.retry()'>重新加载</button></div></body></html>";
-        webView.loadDataWithBaseURL(START_URL, html, "text/html", "utf-8", null);
+        webView.loadDataWithBaseURL(useV2 ? V2_START_URL : START_URL, html, "text/html", "utf-8", null);
     }
 
     private class OfflineBridge {

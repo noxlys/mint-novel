@@ -1,0 +1,15 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "free_date": "2026-12-17",
+    "title": "今日限免 · 麦琪的礼物",
+    "book_id": 101,
+    "cover_img": "",
+    "book_intro": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+    "background_color": "#D3AF73",
+    "editor_note": "今日限免",
+    "author": "欧·亨利",
+    "nationality": "美国"
+  }
+}

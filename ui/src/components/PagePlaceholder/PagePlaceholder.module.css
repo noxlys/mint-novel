@@ -1,0 +1,15 @@
+.page {
+  min-height: 100%;
+  background: var(--color-bg);
+}
+
+.body {
+  padding: 24px 16px;
+}
+
+.text {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}

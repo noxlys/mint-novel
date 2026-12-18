@@ -1,0 +1,22 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "week_read_minutes": 12,
+    "week_read_word_count": 800,
+    "week_read_days": 3,
+    "today_read_words_count": 120,
+    "total_read_minutes": 60,
+    "total_read_word_count": 5000,
+    "total_read_days": 7,
+    "max_continuous_days": 7,
+    "star_word_count": 0,
+    "total_note_count": 0,
+    "favor_article_count": 0,
+    "favor_book_package_count": 0,
+    "done_count": 0,
+    "done_book_count": 0,
+    "user_credit": 100,
+    "article_record_count": 0
+  }
+}

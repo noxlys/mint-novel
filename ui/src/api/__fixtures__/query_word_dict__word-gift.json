@@ -1,0 +1,33 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "origin_word": "gift",
+    "is_valid": 0,
+    "topic_id": 0,
+    "mean_info": [
+      {
+        "type": "",
+        "means": "本地词典暂未收录"
+      }
+    ],
+    "audio_info": {
+      "uk": {
+        "accent": "",
+        "audio": ""
+      },
+      "us": {
+        "accent": "",
+        "audio": ""
+      }
+    },
+    "ukPhonetic": {
+      "accent": "",
+      "audio": ""
+    },
+    "usPhonetic": {
+      "accent": "",
+      "audio": ""
+    }
+  }
+}

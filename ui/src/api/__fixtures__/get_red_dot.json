@@ -1,0 +1,8 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "red_dot": false,
+    "has_red_dot": false
+  }
+}

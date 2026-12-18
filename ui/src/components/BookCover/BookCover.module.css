@@ -1,0 +1,28 @@
+.cover {
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #e8eaf0;
+}
+
+.md {
+  width: 56px;
+  height: 76px;
+}
+
+.sm {
+  width: 40px;
+  height: 54px;
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #6b6fd3 0%, #8b8fe8 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  overflow: hidden;
+}

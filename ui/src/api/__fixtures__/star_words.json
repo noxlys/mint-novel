@@ -1,0 +1,22 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "star_words_count": 0,
+    "new_star_words_count": 0,
+    "statistic_overall": {
+      "learned": 0,
+      "learning": 0,
+      "not_learned": 0
+    },
+    "statistic_by_exam": [
+      {
+        "exam": "高考",
+        "learned": 0,
+        "learning": 0,
+        "not_learned": 0
+      }
+    ],
+    "star_words_list": []
+  }
+}

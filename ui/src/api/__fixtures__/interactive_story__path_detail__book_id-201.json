@@ -1,0 +1,11 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "storyEntry": null,
+    "pathNodes": [],
+    "storyPath": {
+      "isComplete": false
+    }
+  }
+}

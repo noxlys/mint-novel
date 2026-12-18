@@ -1,0 +1,61 @@
+:root {
+  /* 品牌与主色（与外壳进度条同色） */
+  --color-primary: #00b4aa;
+  --color-primary-soft: #e5f7f6;
+  --color-primary-tint: #d6f3f1;
+
+  /* 文本 */
+  --color-text: #282828;
+  --color-text-secondary: #808080;
+  --color-text-muted: #b0b0b0;
+  --color-text-inverse: #ffffff;
+
+  /* 背景与边界 */
+  --color-bg: #ffffff;
+  --color-bg-subtle: #f7f8fa;
+  --color-bg-mint: #eafaf9;
+  --color-border: #eeeeee;
+  --color-border-strong: #e0e0e0;
+
+  /* 状态 */
+  --color-danger: #e5534b;
+  --color-warning: #f5a623;
+  --color-success: #00b4aa;
+
+  /* 字体 */
+  --font-family-base:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue',
+    sans-serif;
+  --font-family-reading: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+
+  /* 字号（设计稿依据 375 宽） */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* 间距 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 阴影 */
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  /* 底部导航高度 */
+  --tab-bar-height: 52px;
+}

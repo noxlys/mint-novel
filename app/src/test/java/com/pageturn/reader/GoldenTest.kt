@@ -2,10 +2,18 @@ package com.pageturn.reader
 
 import com.pageturn.reader.core.network.ApiJson
 import com.pageturn.reader.data.HomeApi
+import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.ShelfApi
 import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.UserApi
+import com.pageturn.reader.data.WordsApi
+import com.pageturn.reader.data.model.ArticleDetail
 import com.pageturn.reader.data.model.BookBrief
+import com.pageturn.reader.data.model.CollectWordsStatistics
+import com.pageturn.reader.data.model.KnowledgeCard
+import com.pageturn.reader.data.model.NoteItem
+import com.pageturn.reader.data.model.StarWordsData
+import com.pageturn.reader.data.model.WordDictResult
 import com.pageturn.reader.data.model.DailyFreeBook
 import com.pageturn.reader.data.model.DailyQuote
 import com.pageturn.reader.data.model.PageResult
@@ -110,5 +118,47 @@ class GoldenTest {
         val api = StoryApi(TestFixtures.apiClient("interactive_story__books.json"))
         val actual = api.getStoryBooks()
         assertGolden("interactive_story_books", ApiJson.encodeToJsonElement(StoryBooksData.serializer(), actual))
+    }
+
+    @Test
+    fun articleData() = runBlocking {
+        val api = ReaderApi(TestFixtures.apiClient("get_article_data__article_id-1005_book_id-103.json"))
+        val actual = api.getArticleData(1005, 103)!!
+        assertGolden("get_article_data", ApiJson.encodeToJsonElement(ArticleDetail.serializer(), actual))
+    }
+
+    @Test
+    fun wordDict() = runBlocking {
+        val api = ReaderApi(TestFixtures.apiClient("query_word_dict__word-gift.json"))
+        val actual = api.queryWordDict("gift")
+        assertGolden("query_word_dict", ApiJson.encodeToJsonElement(WordDictResult.serializer(), actual))
+    }
+
+    @Test
+    fun starWords() = runBlocking {
+        val api = WordsApi(TestFixtures.apiClient("star_words.json"))
+        val actual = api.getStarWords()
+        assertGolden("star_words", ApiJson.encodeToJsonElement(StarWordsData.serializer(), actual))
+    }
+
+    @Test
+    fun collectWordsStatistics() = runBlocking {
+        val api = WordsApi(TestFixtures.apiClient("collect_words__statistics.json"))
+        val actual = api.getCollectWordsStatistics()
+        assertGolden("collect_words_statistics", ApiJson.encodeToJsonElement(CollectWordsStatistics.serializer(), actual))
+    }
+
+    @Test
+    fun notes() = runBlocking {
+        val api = ReaderApi(TestFixtures.apiClient("get_notes__article_id-1005.json"))
+        val actual = api.getNotes(1005)
+        assertGolden("get_notes", ApiJson.encodeToJsonElement(ListSerializer(NoteItem.serializer()), actual))
+    }
+
+    @Test
+    fun knowledgeCards() = runBlocking {
+        val api = ReaderApi(TestFixtures.apiClient("get_knowledge_cards__article_id-1005.json"))
+        val actual = api.getKnowledgeCards(1005)
+        assertGolden("get_knowledge_cards", ApiJson.encodeToJsonElement(ListSerializer(KnowledgeCard.serializer()), actual))
     }
 }

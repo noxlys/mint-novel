@@ -1,0 +1,303 @@
+package com.pageturn.reader.feature.reader
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pageturn.reader.app.AppGraph
+import com.pageturn.reader.core.prefs.ReaderSettings
+import com.pageturn.reader.core.query.QueryState
+import com.pageturn.reader.data.model.ArticleDetail
+import com.pageturn.reader.data.model.ArticleSentence
+import com.pageturn.reader.data.model.ArticleWord
+import com.pageturn.reader.data.model.KnowledgeCard
+import com.pageturn.reader.data.model.NoteItem
+import com.pageturn.reader.data.model.WordDictResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface ReaderSheet {
+    data class Word(
+        val word: String,
+        val sentenceId: Long,
+        val sentence: String,
+        val sentenceTranslate: String,
+    ) : ReaderSheet
+
+    data object Settings : ReaderSheet
+
+    data class Notes(val sentenceId: Long? = null, val sentenceText: String? = null) : ReaderSheet
+
+    data object Toc : ReaderSheet
+
+    data object Quiz : ReaderSheet
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReaderViewModel(
+    private val graph: AppGraph,
+    private val articleId: Long,
+    private val bookId: Long,
+) : ViewModel() {
+    private val cache = graph.queryCache
+    private val readerApi = graph.readerApi
+
+    val settings: StateFlow<ReaderSettings> = graph.readerSettingsStore.settings
+
+    val articleState: StateFlow<QueryState<ArticleDetail?>> =
+        if (articleId > 0) {
+            cache.observe(listOf("article", articleId)) { readerApi.getArticleData(articleId, bookId) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        } else {
+            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        }
+
+    val notesState: StateFlow<QueryState<List<NoteItem>>> =
+        if (articleId > 0) {
+            cache.observe(listOf("notes", articleId)) { readerApi.getNotes(articleId) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        } else {
+            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        }
+
+    val cardsState: StateFlow<QueryState<List<KnowledgeCard>>> =
+        if (articleId > 0) {
+            cache.observe(listOf("cards", articleId)) { readerApi.getKnowledgeCards(articleId) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        } else {
+            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+        }
+
+    private val _sheet = MutableStateFlow<ReaderSheet?>(null)
+    val sheet: StateFlow<ReaderSheet?> = _sheet.asStateFlow()
+
+    val wordState: StateFlow<QueryState<WordDictResult>> = _sheet
+        .flatMapLatest { current ->
+            if (current is ReaderSheet.Word) {
+                cache.observe(listOf("word", current.word.lowercase())) {
+                    readerApi.queryWordDict(current.word)
+                }
+            } else {
+                flowOf(QueryState.Loading)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+
+    private val _expandedSentences = MutableStateFlow<Set<Long>>(emptySet())
+    val expandedSentences: StateFlow<Set<Long>> = _expandedSentences.asStateFlow()
+
+    private val _addedWords = MutableStateFlow<Set<String>>(emptySet())
+    val addedWords: StateFlow<Set<String>> = _addedWords.asStateFlow()
+
+    private val _justDone = MutableStateFlow(false)
+    val justDone: StateFlow<Boolean> = _justDone.asStateFlow()
+
+    private val _addWordPending = MutableStateFlow(false)
+    val addWordPending: StateFlow<Boolean> = _addWordPending.asStateFlow()
+
+    private val _markDonePending = MutableStateFlow(false)
+    val markDonePending: StateFlow<Boolean> = _markDonePending.asStateFlow()
+
+    private val _saveNotePending = MutableStateFlow(false)
+    val saveNotePending: StateFlow<Boolean> = _saveNotePending.asStateFlow()
+
+    private val _submitAnswerPending = MutableStateFlow(false)
+    val submitAnswerPending: StateFlow<Boolean> = _submitAnswerPending.asStateFlow()
+
+    private val _noteContent = MutableStateFlow("")
+    val noteContent: StateFlow<String> = _noteContent.asStateFlow()
+
+    private val _quizAnswers = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    val quizAnswers: StateFlow<Map<Long, Int>> = _quizAnswers.asStateFlow()
+
+    private val _quizSubmitted = MutableStateFlow(false)
+    val quizSubmitted: StateFlow<Boolean> = _quizSubmitted.asStateFlow()
+
+    private val _toast = MutableStateFlow("")
+    val toast: StateFlow<String> = _toast.asStateFlow()
+    private var toastJob: Job? = null
+
+    fun showToast(text: String) {
+        _toast.value = text
+        toastJob?.cancel()
+        toastJob = viewModelScope.launch {
+            delay(2200)
+            _toast.value = ""
+        }
+    }
+
+    fun setFontSize(size: Int) = graph.readerSettingsStore.setFontSize(size)
+    fun toggleDarkMode() = graph.readerSettingsStore.toggleDarkMode()
+    fun toggleTranslation() = graph.readerSettingsStore.toggleTranslation()
+
+    fun toggleSentence(sentenceId: Long) {
+        val current = _expandedSentences.value
+        _expandedSentences.value = if (sentenceId in current) current - sentenceId else current + sentenceId
+    }
+
+    fun openWord(word: ArticleWord, sentence: ArticleSentence) {
+        _sheet.value = ReaderSheet.Word(
+            word = word.text,
+            sentenceId = sentence.id,
+            sentence = sentence.text,
+            sentenceTranslate = sentence.translate,
+        )
+    }
+
+    fun openSettings() {
+        _sheet.value = ReaderSheet.Settings
+    }
+
+    fun openNotes(sentenceId: Long? = null, sentenceText: String? = null) {
+        _sheet.value = ReaderSheet.Notes(sentenceId, sentenceText)
+    }
+
+    fun openToc() {
+        _sheet.value = ReaderSheet.Toc
+    }
+
+    fun openQuiz() {
+        _quizAnswers.value = emptyMap()
+        _quizSubmitted.value = false
+        _sheet.value = ReaderSheet.Quiz
+    }
+
+    fun closeSheet() {
+        _noteContent.value = ""
+        _sheet.value = null
+    }
+
+    fun setNoteContent(text: String) {
+        _noteContent.value = text.take(500)
+    }
+
+    fun retryArticle() = cache.invalidate(listOf("article", articleId))
+    fun retryNotes() = cache.invalidate(listOf("notes", articleId))
+    fun retryCards() = cache.invalidate(listOf("cards", articleId))
+
+    fun retryWord() {
+        val current = _sheet.value as? ReaderSheet.Word ?: return
+        cache.invalidate(listOf("word", current.word.lowercase()))
+    }
+
+    fun addWord(dict: WordDictResult) {
+        val current = _sheet.value as? ReaderSheet.Word ?: return
+        if (_addWordPending.value) return
+        viewModelScope.launch {
+            _addWordPending.value = true
+            try {
+                val word = dict.word.ifEmpty { current.word }
+                graph.wordsApi.addStarWord(
+                    word = word,
+                    phonetic = dict.phonetic,
+                    means = dict.means,
+                    sentence = current.sentence,
+                    translate = current.sentenceTranslate,
+                )
+                _addedWords.value = _addedWords.value + word.lowercase()
+                showToast("已加入单词本")
+                cache.invalidate(listOf("article", articleId))
+                cache.invalidate(listOf("words"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("加入单词本失败，请重试")
+            } finally {
+                _addWordPending.value = false
+            }
+        }
+    }
+
+    fun saveNote() {
+        val content = _noteContent.value.trim()
+        if (content.isEmpty() || _saveNotePending.value) return
+        val sheet = _sheet.value
+        val sentenceId = (sheet as? ReaderSheet.Notes)?.sentenceId?.toString()
+        viewModelScope.launch {
+            _saveNotePending.value = true
+            try {
+                readerApi.addNote(articleId, sentenceId, content)
+                _noteContent.value = ""
+                showToast("笔记已保存")
+                cache.invalidate(listOf("notes", articleId))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("保存笔记失败，请重试")
+            } finally {
+                _saveNotePending.value = false
+            }
+        }
+    }
+
+    fun deleteNote(id: Long) {
+        viewModelScope.launch {
+            try {
+                readerApi.delNote(id)
+                showToast("笔记已删除")
+                cache.invalidate(listOf("notes", articleId))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("删除笔记失败")
+            }
+        }
+    }
+
+    fun markDone() {
+        if (_markDonePending.value) return
+        viewModelScope.launch {
+            _markDonePending.value = true
+            try {
+                readerApi.submitArticleDone(articleId)
+                _justDone.value = true
+                showToast("已完成阅读")
+                cache.invalidate(listOf("article", articleId))
+                cache.invalidate(listOf("shelf"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("提交失败，请重试")
+            } finally {
+                _markDonePending.value = false
+            }
+        }
+    }
+
+    fun selectAnswer(problemId: Long, optionIndex: Int) {
+        if (_quizSubmitted.value) return
+        _quizAnswers.value = _quizAnswers.value + (problemId to optionIndex)
+    }
+
+    fun submitQuiz(answers: List<Pair<Long, Int>>) {
+        if (_submitAnswerPending.value) return
+        viewModelScope.launch {
+            _submitAnswerPending.value = true
+            try {
+                readerApi.submitArticleAnswer(articleId, answers)
+                _quizSubmitted.value = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("提交失败，请重试")
+            } finally {
+                _submitAnswerPending.value = false
+            }
+        }
+    }
+
+    fun reportReadingTime(seconds: Long) {
+        if (articleId <= 0 || seconds < 3) return
+        viewModelScope.launch {
+            runCatching { readerApi.updateReadingTime(articleId, seconds) }
+        }
+    }
+}

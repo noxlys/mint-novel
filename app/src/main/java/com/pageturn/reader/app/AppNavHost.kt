@@ -12,15 +12,19 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.pageturn.reader.feature.bookshelf.BookshelfScreen
 import com.pageturn.reader.feature.home.HomeScreen
 import com.pageturn.reader.feature.home.HomeTab
 import com.pageturn.reader.feature.homeStory.HomeStoryScreen
 import com.pageturn.reader.feature.mine.MineScreen
+import com.pageturn.reader.feature.reader.ReaderScreen
+import com.pageturn.reader.feature.wordbook.WordbookScreen
 
 /** 当前已实现的原生路由；未实现的页面走 v2 网页兜底（§4.3 第 3 条）。 */
 fun isRouteImplemented(route: AppRoute): Boolean = when (route) {
     Recommend, HomeStory, Bookshelf, Mine -> true
+    is Reader, WordsBook -> true
     else -> false
 }
 
@@ -76,6 +80,22 @@ fun ReaderRoot(startHash: String?) {
                 MineScreen(onNavigate = { navigate(it) })
             }
         }
+        composable<Reader> { entry ->
+            val route = entry.toRoute<Reader>()
+            ReaderScreen(
+                articleId = route.articleId,
+                bookId = route.bookId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+                onReplace = { replaceRoute(it, navController, graph, context) },
+            )
+        }
+        composable<WordsBook> {
+            WordbookScreen(
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
     }
 }
 
@@ -84,6 +104,24 @@ private fun navigateRoute(route: AppRoute, navController: NavHostController, gra
         navController.navigate(route)
     } else {
         graph.openWeb(context, RouteParser.toPath(route))
+    }
+}
+
+private fun replaceRoute(route: AppRoute, navController: NavHostController, graph: AppGraph, context: Context) {
+    if (isRouteImplemented(route)) {
+        navController.navigate(route) {
+            popUpTo<Reader> { inclusive = true }
+        }
+    } else {
+        graph.openWeb(context, RouteParser.toPath(route))
+    }
+}
+
+private fun handleBack(navController: NavHostController) {
+    if (!navController.popBackStack()) {
+        navController.navigate(Recommend) {
+            popUpTo<Recommend> { inclusive = true }
+        }
     }
 }
 

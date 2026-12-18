@@ -17,7 +17,10 @@ object TestFixtures {
     }
 
     fun okClient(fixture: String, captured: MutableList<Request>? = null): OkHttpClient {
-        val body = readResource(fixture)
+        return okClientWithBody(readResource(fixture), captured)
+    }
+
+    fun okClientWithBody(body: String, captured: MutableList<Request>? = null): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val request = chain.request()

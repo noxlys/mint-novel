@@ -14,6 +14,13 @@ import {
 } from '../src/api/home'
 import { getMyBookshelf } from '../src/api/shelf'
 import { getStoryBooks } from '../src/api/story'
+import {
+  getArticleData,
+  getKnowledgeCards,
+  getNotes,
+  queryWordDict,
+} from '../src/api/reader'
+import { getCollectWordsStatistics, getStarWords } from '../src/api/words'
 
 /**
  * 双端一致测试（golden）：
@@ -48,6 +55,24 @@ const CASES: GoldenCase[] = [
   { name: 'home_daily_free_book', fixture: 'home__daily_free_book.json', run: () => getDailyFreeBook() },
   { name: 'get_my_bookshelf', fixture: 'get_my_bookshelf.json', run: () => getMyBookshelf() },
   { name: 'interactive_story_books', fixture: 'interactive_story__books.json', run: () => getStoryBooks() },
+  {
+    name: 'get_article_data',
+    fixture: 'get_article_data__article_id-1005_book_id-103.json',
+    run: () => getArticleData({ article_id: 1005, book_id: 103 }),
+  },
+  { name: 'query_word_dict', fixture: 'query_word_dict__word-gift.json', run: () => queryWordDict('gift') },
+  { name: 'star_words', fixture: 'star_words.json', run: () => getStarWords() },
+  {
+    name: 'collect_words_statistics',
+    fixture: 'collect_words__statistics.json',
+    run: () => getCollectWordsStatistics(),
+  },
+  { name: 'get_notes', fixture: 'get_notes__article_id-1005.json', run: () => getNotes(1005) },
+  {
+    name: 'get_knowledge_cards',
+    fixture: 'get_knowledge_cards__article_id-1005.json',
+    run: () => getKnowledgeCards(1005),
+  },
 ]
 
 export function normalizeGolden(value: unknown): unknown {

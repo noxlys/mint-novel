@@ -12,11 +12,14 @@ import com.pageturn.reader.BuildConfig
 import com.pageturn.reader.ReaderActivity
 import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.prefs.AppPrefs
+import com.pageturn.reader.core.prefs.ReaderSettingsStore
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.data.HomeApi
+import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.ShelfApi
 import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.UserApi
+import com.pageturn.reader.data.WordsApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,11 +37,14 @@ class AppGraph(context: Context) {
     )
     private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val queryCache = QueryCache(cacheScope)
+    val readerSettingsStore = ReaderSettingsStore(appContext, cacheScope)
 
     val userApi = UserApi(apiClient)
     val homeApi = HomeApi(apiClient)
     val shelfApi = ShelfApi(apiClient)
     val storyApi = StoryApi(apiClient)
+    val readerApi = ReaderApi(apiClient)
+    val wordsApi = WordsApi(apiClient)
 
     /** 过渡期兜底：原生尚未实现的页面交给 v2 网页版（force_web 不改变用户的版本开关）。 */
     fun openWeb(context: Context, path: String) {

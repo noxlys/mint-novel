@@ -31,7 +31,7 @@ mint-novel/
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/彗星英语-1.0.0.apk     已构建 APK
+├── dist/彗星英语-0.0.1.apk     已构建 APK
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -67,12 +67,12 @@ python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
 
 ### 2. 安装并运行 APK
 
-- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.12，正式签名版）。
+- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 0.0.1，正式签名版）。
 - **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
 - **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
   ```sh
-  adb install -r dist/彗星英语-1.0.0.apk
+  adb install -r dist/彗星英语-0.0.1.apk
   adb shell am start -n com.mintnovel.app/.MainActivity
   ```
 

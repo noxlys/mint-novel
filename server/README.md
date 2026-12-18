@@ -57,8 +57,8 @@ adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.1
 
 - 用户/配置：`get_user_info`（固定用户，VIP 全开）、`get_settings`、`get_survey_result`、`check_migrate/mint_reading`、`get_red_dot`、`get_try_vip_info`、`membership/*`
 - 首页/书城：`adv_material/get?advId=40/41/49`、`home/recommend_novels`、`home/monthly_top_novels`、`home/daily_free_book`、`home/daily_quote`、`home/today_commend`、`home/hot_read_books`、`home/recent_online_books`、`home/book_friend_recommend`、`home/get_article_collection`、`home/get_article_briefs`、`home/get_book_briefs`、`get_books`、`get_all_articles`、`get_book_packages`、`get_book_info`、`get_book_package_info`、`get_tags`、`get_grades`
-- 阅读：`get_article_data`、`get_book_article`、`get_knowledge_cards`、`query_word_dict`、`get_article_comments`、`list_comments`、`submit_article_answer`、`submit_article_done`、`submit_query_word`、`update_reading_time`、`set_read_mode`
-- 生词/笔记/书架：`add_star_word`、`del_star_word`、`batch_del_star_words`、`star_words`、`clean_new_star_words`、`collect_words/*`、`add_note`/`get_notes`/`get_my_notes`/`del_note`、`add_bookshelf/*`/`cancel_bookshelf/*`/`get_my_bookshelf`
+- 阅读：`get_article_data`、`get_book_article`、`get_all_articles`（外刊文章列表）、`get_latest_articles`（今日最新文章/按标签分类）、`get_daily_list`（Mint Daily 往期文章）、`get_knowledge_cards`、`query_word_dict`、`get_article_comments`、`list_comments`、`submit_article_answer`、`submit_article_done`、`submit_query_word`、`update_reading_time`、`set_read_mode`
+- 生词/笔记/书架：`add_star_word`、`del_star_word`、`batch_del_star_words`、`star_words`、`clean_new_star_words`、`collect_words/*`、`add_note`/`get_notes`/`get_my_notes`/`del_note`、`add_bookshelf/*`/`cancel_bookshelf/*`/`get_my_bookshelf`、`get_my_done_articles`、`get_my_read_books`
 - 互动小说：`interactive_story/books`、`version_list`、`path_detail`、`current_run_state`、`record_node`、`book_capacities`、`book_tasks`、`play_npc_current_task`、`get_user_npc_play`、`npc_custom_names`、`summary`、`story_endings`、`reshape`、`switch_version`、`replay`、`record_jump_entry` 等
 - 静态资源：`/static/cover/:id.svg`、`/static/avatar.svg`、`/static/bg/story.svg`
 

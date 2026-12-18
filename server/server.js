@@ -434,6 +434,12 @@ function getSurvey() {
   survey.read_level = readLevel;
   survey.word_level = survey.word_level || readLevel;
   survey.last_word_level = survey.last_word_level || readLevel;
+  const savedMintLevel = normalizeMintDailyLevel(getKv('mint_daily_level', ''));
+  if (savedMintLevel) {
+    survey.read_level = savedMintLevel;
+    survey.last_word_level = savedMintLevel;
+    survey.word_level = READ_LEVEL_TO_WORD_LEVEL[savedMintLevel] || savedMintLevel;
+  }
   survey.has_done_survey = true;
   return survey;
 }
@@ -1026,6 +1032,7 @@ function handleCorpusApi(api, query, req, body) {
     const requested = normalizeMintDailyLevel((body.json || {}).read_level);
     if (!requested) return fail(400, 'invalid read_level');
     setKv('mint_daily_level', requested);
+    try { saveSurvey({ read_level: requested }); } catch {}
     return ok({ is_success: true, extra_info: null });
   }
   if (api === 'home/today_commend') {
@@ -1206,9 +1213,9 @@ function handleApi(pathname, query, req, body) {
       user_id: 10001,
       nickname: 'Mint Reader',
       name: '薄荷读者',
-      wordLevel: 'L3',
-      wordsLevel: 'L3',
-      word_level: 'L3',
+      wordLevel: getMintDailyLevel(),
+      wordsLevel: getMintDailyLevel(),
+      word_level: getMintDailyLevel(),
       avatar: '/static/avatar.svg',
       is_vip: true,
       isSVIP: true,
@@ -1368,6 +1375,7 @@ function handleApi(pathname, query, req, body) {
     const requested = normalizeMintDailyLevel((body.json || {}).read_level);
     if (!requested) return fail(400, 'invalid read_level');
     setKv('mint_daily_level', requested);
+    try { saveSurvey({ read_level: requested }); } catch {}
     return ok({ is_success: true, extra_info: null });
   }
   if (card('home/today_commend')) {

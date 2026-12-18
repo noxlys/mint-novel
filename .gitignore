@@ -5,3 +5,6 @@ local.properties
 .DS_Store
 server/mint.db
 *.keystore
+
+__pycache__/
+*.pyc

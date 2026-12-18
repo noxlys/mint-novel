@@ -88,13 +88,10 @@ fun MineScreen(
         when (val state = userState) {
             QueryState.Loading -> Skeleton(rows = 2)
             is QueryState.Error -> ErrorView(onRetry = vm::retry)
-            is QueryState.Success -> {
-                val user = state.data
-                ProfileCard(user, apiBase)
-                Spacer(modifier = Modifier.height(16.dp))
-                EntriesCard(onNavigate)
-            }
+            is QueryState.Success -> ProfileCard(state.data, apiBase)
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        EntriesCard(onNavigate)
     }
 }
 
@@ -108,11 +105,11 @@ private fun ProfileCard(user: UserInfo, apiBase: String) {
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -164,11 +161,11 @@ private fun EntriesCard(onNavigate: (AppRoute) -> Unit) {
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg),
     ) {
         ENTRIES.forEachIndexed { index, entry ->

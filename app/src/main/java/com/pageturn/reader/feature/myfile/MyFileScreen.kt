@@ -35,6 +35,7 @@ import com.pageturn.reader.app.LocalAppGraph
 import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.model.UserStatData
 import com.pageturn.reader.data.model.WeeklyStatDetail
+import com.pageturn.reader.designsystem.LocalDesignScale
 import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.ErrorView
@@ -56,7 +57,7 @@ fun MyFileScreen(
     val userState by vm.userState.collectAsStateWithLifecycle()
     val totalState by vm.totalState.collectAsStateWithLifecycle()
     totalState.hashCode()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     val userLevel = (userState as? QueryState.Success)?.data?.level ?: ""
 
@@ -90,6 +91,7 @@ private fun MyFileBody(
     userLevel: String,
     onRetryWeek: () -> Unit,
 ) {
+    val designScale = LocalDesignScale.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -97,7 +99,7 @@ private fun MyFileBody(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(Tokens.RadiusLg))
                 .background(Brush.linearGradient(listOf(Color(0xFF0FBFB5), Color(0xFF72DDD6))))
                 .padding(horizontal = 16.dp, vertical = 20.dp),
         ) {
@@ -183,7 +185,7 @@ private fun MyFileBody(
                                         Box(
                                             modifier = Modifier
                                                 .width(16.dp)
-                                                .height(height.toInt().dp)
+                                                .height((height / designScale).dp)
                                                 .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                                                 .background(if (day.isDaka) Tokens.Primary else Color(0xFFC8E5E2)),
                                         )
@@ -241,11 +243,11 @@ private fun CardBox(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .padding(16.dp),
     ) {
@@ -257,7 +259,7 @@ private fun CardBox(content: @Composable () -> Unit) {
 private fun WeekStat(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusMd))
             .background(Tokens.BgSubtle)
             .padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

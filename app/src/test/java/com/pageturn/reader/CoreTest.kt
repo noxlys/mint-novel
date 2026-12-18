@@ -161,6 +161,12 @@ class CoreTest {
     }
 
     @Test
+    fun routeParserFirstDuplicateQueryKeyWins() {
+        assertEquals(Search("one"), RouteParser.parse("/search?keyword=one&keyword=two"))
+        assertEquals(BookDetail(1), RouteParser.parse("/book-detail?bookId=1&bookId=2"))
+    }
+
+    @Test
     fun routeParserRoundTrips() {
         val routes = listOf(
             Recommend, HomeStory, Bookshelf, Mine, Reader(1005, 103), WordsBook,
@@ -200,6 +206,29 @@ class CoreTest {
         advanceUntilIdle()
         assertTrue("应该收到刷新后的 v2，实际：$seen", seen.contains("v2"))
         assertEquals(2, calls)
+        job.cancel()
+    }
+
+    @Test
+    fun queryCacheKeepsLastDataWhenRefreshFails() = runTest {
+        var calls = 0
+        var fail = false
+        val cache = QueryCache(this, staleTimeMs = 60_000L, retryCount = 0)
+        val seen = mutableListOf<QueryState<String>>()
+        val job = launch {
+            cache.observe(listOf("keep")) {
+                calls++
+                if (fail) error("boom") else "v$calls"
+            }.collect { seen += it }
+        }
+        advanceUntilIdle()
+        assertEquals("v1", (seen.last() as QueryState.Success).data)
+
+        fail = true
+        cache.invalidate(listOf("keep"))
+        advanceUntilIdle()
+        val last = seen.last()
+        assertTrue(last is QueryState.Error && last.message == "boom" && last.data == "v1")
         job.cancel()
     }
 

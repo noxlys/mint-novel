@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.pageturn.reader.designsystem.DesignDensity
 import com.pageturn.reader.designsystem.ReaderTheme
+import com.pageturn.reader.designsystem.SystemBarBackdrop
 
 /** Compose 原生入口。通过 ReaderActivity 的 `--es ui native` 开关进入。 */
 class MainActivity : ComponentActivity() {
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(LocalAppGraph provides graph) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             ReaderRoot(startHash = startHash)
+                            SystemBarBackdrop()
                             UpdateHost(updateManager = graph.updateManager)
                         }
                     }

@@ -121,6 +121,11 @@ fun ReaderRoot(startHash: String?) {
                 initialTag = route.tags ?: route.activeCategory ?: "",
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
+                onTagChange = { tag ->
+                    navController.navigate(BookMall(tags = tag.ifEmpty { null })) {
+                        popUpTo<BookMall> { inclusive = true }
+                    }
+                },
             )
         }
         composable<BookDetail> { entry ->
@@ -160,6 +165,11 @@ fun ReaderRoot(startHash: String?) {
                 initialShowTab = route.showTab,
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
+                onTabChange = { tab ->
+                    navController.navigate(MyReadBooks(showTab = tab)) {
+                        popUpTo<MyReadBooks> { inclusive = true }
+                    }
+                },
             )
         }
         composable<Setting> {
@@ -171,6 +181,11 @@ fun ReaderRoot(startHash: String?) {
                 initialKeyword = route.keyword,
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
+                onKeywordChange = { keyword ->
+                    navController.navigate(Search(keyword = keyword.ifEmpty { null })) {
+                        popUpTo<Search> { inclusive = true }
+                    }
+                },
             )
         }
         composable<StoryStage> { entry ->

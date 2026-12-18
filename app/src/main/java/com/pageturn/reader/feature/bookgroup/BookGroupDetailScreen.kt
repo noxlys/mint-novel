@@ -59,7 +59,7 @@ fun BookGroupDetailScreen(
     val packageState by vm.packageState.collectAsStateWithLifecycle()
     val addPending by vm.addPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     Box(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -147,7 +147,6 @@ private fun GroupBody(
                 Box(
                     modifier = Modifier
                         .height(34.dp)
-                        .alpha(if (addPending) 0.55f else 1f)
                         .clip(CircleShape)
                         .border(1.dp, Tokens.Primary, CircleShape)
                         .noRippleClickable(enabled = !addPending, onClick = onAdd)
@@ -177,11 +176,11 @@ private fun GroupBody(
                             .fillMaxWidth()
                             .shadow(
                                 elevation = 4.dp,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(Tokens.RadiusLg),
                                 ambientColor = Color.Black.copy(alpha = 0.05f),
                                 spotColor = Color.Black.copy(alpha = 0.05f),
                             )
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(Tokens.RadiusLg))
                             .background(Tokens.Bg)
                             .noRippleClickable { onBookClick(book.bookId) }
                             .padding(12.dp),

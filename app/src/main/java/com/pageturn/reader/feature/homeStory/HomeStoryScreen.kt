@@ -99,11 +99,11 @@ private fun StoryCard(book: StoryBook, apiBase: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),

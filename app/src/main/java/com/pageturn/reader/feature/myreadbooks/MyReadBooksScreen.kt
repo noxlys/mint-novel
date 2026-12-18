@@ -58,6 +58,7 @@ fun MyReadBooksScreen(
     initialShowTab: String?,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onTabChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -65,7 +66,7 @@ fun MyReadBooksScreen(
     val booksState by vm.booksState.collectAsStateWithLifecycle()
     val articlesState by vm.articlesState.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     var tab by rememberSaveable {
         mutableStateOf(if (initialShowTab == "articles" || initialShowTab == "article") "articles" else "books")
@@ -80,8 +81,14 @@ fun MyReadBooksScreen(
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ReadTab("已读书籍", selected = tab == "books") { tab = "books" }
-            ReadTab("已完成文章", selected = tab == "articles") { tab = "articles" }
+            ReadTab("已读书籍", selected = tab == "books") {
+                tab = "books"
+                onTabChange("books")
+            }
+            ReadTab("已完成文章", selected = tab == "articles") {
+                tab = "articles"
+                onTabChange("articles")
+            }
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
 
@@ -186,11 +193,11 @@ private fun ReadBookRow(book: BookBrief, onClick: () -> Unit) {
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),
@@ -230,11 +237,11 @@ private fun ReadArticleRow(article: ArticleBrief, apiBase: String, onClick: () -
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),

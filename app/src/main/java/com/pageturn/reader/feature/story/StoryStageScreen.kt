@@ -53,8 +53,8 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -74,7 +74,9 @@ import com.pageturn.reader.data.model.StoryArticle
 import com.pageturn.reader.data.model.StoryEnding
 import com.pageturn.reader.data.model.StoryOption
 import com.pageturn.reader.data.model.StorySummary
+import com.pageturn.reader.designsystem.AppTextStyle
 import com.pageturn.reader.designsystem.SystemBarAppearance
+import com.pageturn.reader.designsystem.AppFontFamily
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.Empty
 import com.pageturn.reader.designsystem.components.ErrorView
@@ -110,7 +112,7 @@ fun StoryStageScreen(
     val bookId by vm.bookId.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
     val inSummary = (articleState as? QueryState.Success)?.data?.let { engineState.showSummary } == true
-    SystemBarAppearance(lightIcons = !inSummary)
+    SystemBarAppearance()
 
     // 触发 run-state 查询（与 React 版请求一致）
     runState.hashCode()
@@ -192,53 +194,57 @@ fun StoryStageScreen(
     val bgUrl = if (bgImage.isNotEmpty()) AssetUrls.resolve(bgImage, apiBase) else ""
 
     Box(modifier = modifier.fillMaxSize().background(StageBg)) {
-        if (bgUrl.isNotEmpty()) {
-            AsyncImage(
-                model = bgUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0f to Color(0xFF102433),
-                            0.55f to Color(0xFF0C1A24),
-                            1f to Color(0xFF07121A),
-                        ),
-                    )
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0x47FFE296), Color.Transparent),
-                            center = Offset(size.width * 0.5f, size.height * 0.3f),
-                            radius = size.width * 0.6f,
-                        ),
-                    )
-                },
-            )
-        }
-        // 背景遮罩
-        Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(Color(0x2E050E14), Color(0x6B050E14)),
-                ),
-            ),
-        )
-
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-            StageTopBar(
-                chapterName = article.bookNameCn.ifEmpty { article.titleCn },
-                onBack = onBack,
-            )
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
+        // WebView 的 100dvh 不包含状态栏与导航栏：把所有页面内容约束在两者之间，背景图裁切也与网页一致。
+        Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            if (bgUrl.isNotEmpty()) {
+                AsyncImage(
+                    model = bgUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Bottom,
-                    contentPadding = PaddingValues(top = 120.dp, bottom = 72.dp),
-                ) {
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize().drawBehind {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color(0xFF102433),
+                                0.55f to Color(0xFF0C1A24),
+                                1f to Color(0xFF07121A),
+                            ),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x47FFE296), Color.Transparent),
+                                center = Offset(size.width * 0.5f, size.height * 0.3f),
+                                radius = size.width * 0.6f,
+                            ),
+                        )
+                    },
+                )
+            }
+            // 背景遮罩
+            Box(
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x2E050E14), Color(0x6B050E14)),
+                    ),
+                ),
+            )
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                StageTopBar(
+                    chapterName = article.bookNameCn.ifEmpty { article.titleCn },
+                    onBack = onBack,
+                )
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // CSS：stageBody 占 100dvh - 56px，padding 120px 0 72px，justify-content:flex-end；
+                    // topBar 高 50，页面底部还留 6px，所以底部内边距为 72 + 6 = 78。
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Bottom,
+                        contentPadding = PaddingValues(top = 120.dp, bottom = 78.dp),
+                    ) {
                     item {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (currentItem == null) {
@@ -300,38 +306,38 @@ fun StoryStageScreen(
                             }
                         }
                     }
+                    }
                 }
             }
-        }
 
-        if (currentDialogue != null || currentItem?.kind == "aside") {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 24.dp),
-                contentAlignment = Alignment.BottomEnd,
-            ) {
+            if (currentDialogue != null || currentItem?.kind == "aside") {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
-                        .shadow(
-                            elevation = 14.dp,
-                            shape = CircleShape,
-                            ambientColor = Color(0x735EE6DC),
-                            spotColor = Color(0x735EE6DC),
-                        )
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .noRippleClickable(onClick = vm::advance),
-                    contentAlignment = Alignment.Center,
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 24.dp),
+                    contentAlignment = Alignment.BottomEnd,
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_story_advance),
-                        contentDescription = "继续",
-                        tint = Color(0xFF5EE6DC),
-                        modifier = Modifier.size(26.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = CircleShape,
+                                ambientColor = Color(0x735EE6DC),
+                                spotColor = Color(0x735EE6DC),
+                            )
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .noRippleClickable(onClick = vm::advance),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_story_advance),
+                            contentDescription = "继续",
+                            tint = Color(0xFF5EE6DC),
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
                 }
             }
         }
@@ -464,7 +470,7 @@ private fun StoryParagraphs(
                         Text(
                             text = segment.text,
                             inlineContent = segment.inline,
-                            style = TextStyle(
+                            style = AppTextStyle.copy(
                                 color = StagePanelText,
                                 fontSize = 21.sp,
                                 lineHeight = 35.28.sp,
@@ -491,7 +497,7 @@ private fun StoryParagraphs(
                                 color = Color(0xFF445461),
                                 fontSize = 13.sp,
                                 lineHeight = 20.8.sp,
-                                fontFamily = FontFamily.SansSerif,
+                                fontFamily = AppFontFamily,
                             )
                         }
                     }
@@ -556,7 +562,7 @@ private fun buildStoryParagraphSegments(
                         color = Color(22, 40, 51).copy(alpha = 0.7f),
                         fontSize = 10.sp,
                         lineHeight = 10.sp,
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = AppFontFamily,
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
@@ -594,8 +600,8 @@ private fun EndingPage(
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFF050607)).statusBarsPadding()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().background(Color(0xFF050607))) {
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -650,7 +656,9 @@ private fun EndingPage(
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Serif,
                         textAlign = TextAlign.Center,
-                        style = TextStyle(
+                        style = AppTextStyle.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif,
                             shadow = Shadow(
                                 color = Color(0x73F0E6D2),
                                 offset = Offset.Zero,
@@ -688,7 +696,10 @@ private fun EndingPage(
                             fontSize = 16.sp,
                             lineHeight = 30.4.sp,
                             textAlign = TextAlign.Center,
-                            style = TextStyle(
+                            style = AppTextStyle.copy(
+                                fontSize = 16.sp,
+                                lineHeight = 30.4.sp,
+                                textAlign = TextAlign.Center,
                                 shadow = Shadow(
                                     color = Color(0x99000000),
                                     offset = Offset(0f, 4f),
@@ -702,7 +713,6 @@ private fun EndingPage(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -760,7 +770,7 @@ private fun SummaryPage(
     onGoCatalogue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
     Box(modifier = modifier.fillMaxSize().background(Color(0xFFF7F8FA))) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxWidth().background(Color.White).statusBarsPadding()) {
@@ -847,11 +857,11 @@ private fun SummaryPage(
                                                 .fillMaxWidth()
                                                 .shadow(
                                                     elevation = 3.dp,
-                                                    shape = RoundedCornerShape(12.dp),
+                                                    shape = RoundedCornerShape(Tokens.RadiusLg),
                                                     ambientColor = Color.Black.copy(alpha = 0.05f),
                                                     spotColor = Color.Black.copy(alpha = 0.05f),
                                                 )
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(RoundedCornerShape(Tokens.RadiusLg))
                                                 .background(Color.White)
                                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                                         ) {
@@ -954,11 +964,11 @@ private fun StatItem(value: Long, label: String, modifier: Modifier = Modifier) 
         modifier = modifier
             .shadow(
                 elevation = 3.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Color.White)
             .padding(horizontal = 8.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

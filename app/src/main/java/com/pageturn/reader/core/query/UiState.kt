@@ -10,5 +10,5 @@ sealed interface UiState<out T> {
 sealed interface QueryState<out T> {
     data object Loading : QueryState<Nothing>
     data class Success<T>(val data: T) : QueryState<T>
-    data class Error(val message: String) : QueryState<Nothing>
+    data class Error<T>(val message: String, val data: T? = null) : QueryState<T>
 }

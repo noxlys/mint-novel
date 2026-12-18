@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,8 +27,7 @@ class BookDetailViewModel(
             cache.observe(listOf("book", "detail", bookId)) { graph.bookApi.getBookDetail(bookId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<BookDetail?>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<BookDetail?>>(QueryState.Success(null)).asStateFlow()
         }
 
     val commentsState: StateFlow<QueryState<List<BookComment>>> =
@@ -37,8 +35,7 @@ class BookDetailViewModel(
             cache.observe(listOf("book", "comments", bookId)) { graph.bookApi.getBookComments(bookId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<List<BookComment>>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<List<BookComment>>>(QueryState.Success(emptyList())).asStateFlow()
         }
 
     private val _shelfPending = MutableStateFlow(false)

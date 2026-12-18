@@ -7,12 +7,15 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
 private val Context.readerSettingsDataStore by preferencesDataStore(name = "reader_settings")
@@ -27,22 +30,37 @@ data class ReaderSettings(
 class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) {
     private val dataStore = context.applicationContext.readerSettingsDataStore
 
+    private fun Preferences.toSettings(): ReaderSettings = ReaderSettings(
+        fontSize = (this[FONT_SIZE] ?: 16).coerceIn(14, 24),
+        darkMode = this[DARK_MODE] ?: false,
+        showTranslation = this[SHOW_TRANSLATION] ?: false,
+    )
+
+    // 同步读一次已保存的值作为 StateFlow 初值，避免首帧先渲染默认 16px/浅色再跳变。
+    private val initialSettings: ReaderSettings = runCatching {
+        runBlocking { dataStore.data.first().toSettings() }
+    }.getOrDefault(ReaderSettings())
+
     val settings: StateFlow<ReaderSettings> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
-        .map { prefs ->
-            ReaderSettings(
-                fontSize = (prefs[FONT_SIZE] ?: 16).coerceIn(14, 24),
-                darkMode = prefs[DARK_MODE] ?: false,
-                showTranslation = prefs[SHOW_TRANSLATION] ?: false,
-            )
-        }
-        .stateIn(scope, SharingStarted.Eagerly, ReaderSettings())
+        .map { it.toSettings() }
+        .stateIn(scope, SharingStarted.Eagerly, initialSettings)
 
     fun setFontSize(size: Int) {
         scope.launch {
             dataStore.edit { prefs -> prefs[FONT_SIZE] = size.coerceIn(14, 24) }
+        }
+    }
+
+    /** 基于 DataStore 里的最新值做加减，避免连点 A+/A- 时用旧值覆盖丢步。 */
+    fun adjustFontSize(delta: Int) {
+        scope.launch {
+            dataStore.edit { prefs ->
+                val current = (prefs[FONT_SIZE] ?: 16).coerceIn(14, 24)
+                prefs[FONT_SIZE] = (current + delta).coerceIn(14, 24)
+            }
         }
     }
 

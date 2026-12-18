@@ -71,7 +71,7 @@ fun BookDetailScreen(
     val shelfPending by vm.shelfPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     val book = (bookState as? QueryState.Success)?.data
     val chapters = remember(book) { book?.chapters?.filter { it.isOnline } ?: emptyList() }
@@ -129,14 +129,14 @@ fun BookDetailScreen(
 private fun PillButton(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .height(40.dp)
-            .clip(CircleShape)
+            .height(42.dp)
+            .clip(RoundedCornerShape(21.dp))
             .background(Tokens.Primary)
             .noRippleClickable(onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -401,7 +401,7 @@ private fun SectionCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 14.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .padding(16.dp),
     ) {
@@ -436,7 +436,7 @@ private fun CommentItem(comment: BookComment) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusMd))
             .background(Tokens.BgSubtle)
             .padding(10.dp),
     ) {

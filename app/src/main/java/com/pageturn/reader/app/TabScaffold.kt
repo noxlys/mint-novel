@@ -43,7 +43,7 @@ fun TabScaffold(
     onTabClick: (MainTab) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
     Column(modifier = Modifier.fillMaxSize().background(Tokens.Bg)) {
         Box(
             modifier = Modifier

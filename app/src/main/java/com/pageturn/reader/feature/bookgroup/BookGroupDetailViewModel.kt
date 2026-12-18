@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -27,8 +26,7 @@ class BookGroupDetailViewModel(
             cache.observe(listOf("book", "package", packageId)) { graph.bookApi.getBookPackageInfo(packageId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<BookPackageBrief?>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<BookPackageBrief?>>(QueryState.Success(null)).asStateFlow()
         }
 
     private val _addPending = MutableStateFlow(false)

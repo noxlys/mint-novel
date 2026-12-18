@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
  * 轻量服务端数据缓存，对应 React 侧 TanStack Query 的默认配置：
  * retry = 1、staleTime = 30s、refetchOnWindowFocus = false。
  * key 与 React 版保持一致，invalidate(prefix) 按前缀失效并刷新活跃查询。
+ * 刷新失败时保留上一次成功的数据（state = Error(message, data)）。
  */
 class QueryCache(
     private val scope: CoroutineScope,
@@ -26,8 +27,11 @@ class QueryCache(
         val key: List<Any?>,
         val fetcher: suspend () -> Any?,
         val state: MutableStateFlow<QueryState<Any?>>,
+        val staleTimeMs: Long,
     ) {
         var lastFetchedAt: Long = 0L
+        var lastData: Any? = null
+        var hasData: Boolean = false
         var inFlight: Job? = null
         var subscribers: Int = 0
     }
@@ -35,7 +39,11 @@ class QueryCache(
     private val entries = linkedMapOf<List<Any?>, Entry>()
     private val lock = Any()
 
-    fun <T> observe(key: List<Any?>, fetcher: suspend () -> T): Flow<QueryState<T>> = flow {
+    fun <T> observe(
+        key: List<Any?>,
+        staleTimeMs: Long? = null,
+        fetcher: suspend () -> T,
+    ): Flow<QueryState<T>> = flow {
         val entry = synchronized(lock) {
             entries.getOrPut(key) {
                 @Suppress("UNCHECKED_CAST")
@@ -43,11 +51,12 @@ class QueryCache(
                     key = key,
                     fetcher = { fetcher() as Any? },
                     state = MutableStateFlow<QueryState<Any?>>(QueryState.Loading),
+                    staleTimeMs = staleTimeMs ?: this@QueryCache.staleTimeMs,
                 )
             }
         }
         synchronized(lock) { entry.subscribers++ }
-        val stale = entry.lastFetchedAt == 0L || System.currentTimeMillis() - entry.lastFetchedAt > staleTimeMs
+        val stale = entry.lastFetchedAt == 0L || System.currentTimeMillis() - entry.lastFetchedAt > entry.staleTimeMs
         if (stale || entry.state.value is QueryState.Error) {
             trigger(entry, force = false)
         }
@@ -71,6 +80,8 @@ class QueryCache(
                     try {
                         val result = entry.fetcher()
                         entry.lastFetchedAt = System.currentTimeMillis()
+                        entry.lastData = result
+                        entry.hasData = true
                         entry.state.value = QueryState.Success(result)
                         return@launch
                     } catch (e: CancellationException) {
@@ -81,7 +92,10 @@ class QueryCache(
                             delay(retryDelayMs)
                             continue
                         }
-                        entry.state.value = QueryState.Error(e.message ?: "加载失败，请稍后重试")
+                        entry.state.value = QueryState.Error(
+                            message = e.message ?: "加载失败，请稍后重试",
+                            data = if (entry.hasData) entry.lastData else null,
+                        )
                         return@launch
                     }
                 }

@@ -62,7 +62,7 @@ fun SettingScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: ""
     }
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     Box(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -102,8 +102,12 @@ fun SettingScreen(
 
                 SectionLabel("云端设置")
                 when (val state = settingsState) {
-                    QueryState.Loading -> Skeleton(rows = 2)
-                    is QueryState.Error -> ErrorView(onRetry = vm::retry)
+                    QueryState.Loading -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        Skeleton(rows = 2)
+                    }
+                    is QueryState.Error -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        ErrorView(onRetry = vm::retry)
+                    }
                     is QueryState.Success -> {
                         val settings = state.data.orEmpty()
                         if (settings.isEmpty()) {
@@ -174,11 +178,11 @@ private fun SettingsCard(content: @Composable () -> Unit) {
             .padding(horizontal = 12.dp)
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .padding(horizontal = 14.dp, vertical = 4.dp),
     ) {
@@ -223,7 +227,6 @@ private fun SettingSwitch(checked: Boolean, enabled: Boolean, onToggle: () -> Un
     )
     Box(
         modifier = Modifier
-            .alpha(if (enabled) 1f else 0.5f)
             .size(44.dp, 26.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(if (checked) Tokens.Primary else Color(0xFFD9DDE2))

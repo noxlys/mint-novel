@@ -26,6 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -85,9 +89,25 @@ fun BookshelfScreen(
         ) {
             SHELF_TABS.forEach { (key, label) ->
                 val selected = activeTab == key
-                Column(
-                    modifier = Modifier.noRippleClickable { activeTab = key },
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                // CSS：.tab 为相对定位文字盒子；::after 绝对定位 bottom:-8px（指示条 3px 高，与文字底相距 5px）
+                Box(
+                    modifier = Modifier
+                        .noRippleClickable { activeTab = key }
+                        .drawBehind {
+                            if (selected) {
+                                val w = 16.dp.toPx()
+                                val h = 3.dp.toPx()
+                                val r = 2.dp.toPx()
+                                val left = (size.width - w) / 2f
+                                val top = size.height + 5.dp.toPx()
+                                drawRoundRect(
+                                    color = Tokens.Primary,
+                                    topLeft = Offset(left, top),
+                                    size = Size(w, h),
+                                    cornerRadius = CornerRadius(r, r),
+                                )
+                            }
+                        },
                 ) {
                     Text(
                         text = label,
@@ -95,18 +115,6 @@ fun BookshelfScreen(
                         fontSize = 15.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .width(16.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Tokens.Primary),
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.height(3.dp))
-                    }
                 }
             }
         }
@@ -173,11 +181,11 @@ private fun ShelfBookRow(
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,

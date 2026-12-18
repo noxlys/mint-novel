@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +57,7 @@ fun BookMallScreen(
     initialTag: String,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onTagChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -63,7 +66,7 @@ fun BookMallScreen(
     val tagsState by vm.tagsState.collectAsStateWithLifecycle()
     val packagesState by vm.packagesState.collectAsStateWithLifecycle()
     val selectedTag by vm.selectedTag.collectAsStateWithLifecycle()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     val books = (booksState as? QueryState.Success)?.data?.pageItems ?: emptyList()
     val tags = (tagsState as? QueryState.Success)?.data ?: emptyList()
@@ -98,9 +101,15 @@ fun BookMallScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TagChip(label = "全部", active = selectedTag.isEmpty()) { vm.selectTag("") }
+                        TagChip(label = "全部", active = selectedTag.isEmpty()) {
+                            vm.selectTag("")
+                            onTagChange("")
+                        }
                         tags.forEach { tag ->
-                            TagChip(label = tag.name, active = selectedTag == tag.name) { vm.selectTag(tag.name) }
+                            TagChip(label = tag.name, active = selectedTag == tag.name) {
+                                vm.selectTag(tag.name)
+                                onTagChange(tag.name)
+                            }
                         }
                     }
                 }
@@ -135,13 +144,13 @@ fun BookMallScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 filteredBooks.chunked(2).forEach { rowBooks ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         rowBooks.forEach { book ->
                                             BookGridCard(
                                                 book = book,
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
                                                 onClick = { onNavigate(BookDetail(book.bookId)) },
                                             )
                                         }
@@ -205,9 +214,9 @@ private fun PackageCard(pkg: BookPackageBrief, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .widthIn(min = 150.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Brush.linearGradient(listOf(Color(0xFFE8FBF9), Color.White)))
-            .border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
+            .border(1.dp, Tokens.Border, RoundedCornerShape(Tokens.RadiusLg))
             .noRippleClickable(onClick = onClick)
             .padding(14.dp),
     ) {
@@ -229,11 +238,11 @@ private fun BookGridCard(book: BookBrief, modifier: Modifier = Modifier, onClick
         modifier = modifier
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),

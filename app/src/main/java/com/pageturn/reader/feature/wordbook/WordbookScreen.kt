@@ -71,7 +71,7 @@ fun WordbookScreen(
     val batchPending by vm.batchPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
 
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
     val data = (wordsState as? QueryState.Success)?.data
     val words = data?.starWordsList ?: emptyList()
 
@@ -282,9 +282,9 @@ private fun WordsSheet(
             Empty(
                 description = "还没有收藏的单词，去阅读中查词加入吧",
                 action = {
+                    // 与 v2 实际渲染一致：.primaryButton width:100% 落在收缩的 .action 里，按钮跟随文字宽度呈圆形
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .height(48.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .background(Tokens.Primary)

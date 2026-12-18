@@ -1,4 +1,4 @@
-# K5 打磨与切换报告（2026-12-18）
+# K5 打磨与切换报告（2026-12-19 更新）
 
 ## 切换决定
 
@@ -8,7 +8,7 @@
 | 预测性返回 | 只在 `MainActivity` 的 manifest 中开启 `android:enableOnBackInvokedCallback="true"`，`ReaderActivity` 保持旧返回逻辑 |
 | WebView 外壳与 `web-v2` | **保留作为兜底 / 对照**；`ReaderActivity` 仍导出，可用 `adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web` 打开网页版 |
 | targetSdk | **保持 35**。未升 36：Android 16 下 targetSdk 36 会让预测性返回默认开启并强制边到边，影响保留下来的 WebView 外壳（`onBackPressed()` 与 `windowOptOutEdgeToEdgeEnforcement`）。等确认退役外壳或改造完外壳后再评估升级 |
-| 包体 | 开启 R8（`minifyEnabled` + `shrinkResources`），release 包 **2.3 MB**（要求 ≤ 5 MB） |
+| 包体 | 开启 R8（`minifyEnabled` + `shrinkResources`），release 包 **2,410,952 字节（约 2.3 MiB / 2.41 MB，≤ 5 MB）** |
 | 应用内更新 | 原生 `UpdateManager` + Compose 弹窗：前台每 30 秒检查 `/api/app/version`；发现新版本弹窗 → 下载进度 → 校验大小 → 调起 `ApkProvider` 安装；未授权未知来源时跳转系统设置并在返回后自动续装 |
 
 ## 性能对比
@@ -18,21 +18,72 @@
 | 冷启动 `am start -W`（3 次） | 1340–1360 ms（WebView 预热后） | 295 / 914 / 339 ms |
 | 首页滑动 gfxinfo | 72 帧，Janky 18（25%），50th 25ms，90th 89ms，95th 150ms | 109 帧，Janky 5（4.6%），50th 17ms，90th 23ms，95th 25ms |
 
+## 审查反馈修复（2026-12-19）
+
+1. **全局行高**：`ReaderTheme` 的 Material3 `Typography` 将各层级默认 `lineHeight` / `letterSpacing` 重置为 Unspecified，不再继承 `bodyLarge` 的 24sp；显式 `lineHeight` 逐项对照 CSS，压缩型标题使用 `AppTightTextStyle`（Trim.Both）。
+2. **DesignDensity 与 v2 CSS px**：新增 `LocalDesignScale` / `rawCssPx`。阅读器正文内联 `fontSize`（14–24）与 `MyFile` 柱状图内联高度按原始 CSS px 换算；`--radius-*`（4/8/12/16）与 `--tab-bar-height:52` 按未缩放的 CSS px 取值。
+3. **首页 / 书架顶部 tab 指示条**：改为 `drawBehind` 绝对定位绘制，不占布局流；书架 tab gap 对齐 CSS 5px。
+4. **首页热门榜单卡片**：外层 Row 垂直居中、信息列高度与 CSS `hotInfo` 一致。
+5. **互动小说正文页**：按 CSS 盒模型重排（`min-height: calc(100dvh - 56px)`、`padding: 120px 0 72px`、`justify-content: flex-end`），TopBar/丝带/继续按钮位置与背景裁切对齐；底部系统栏白色背景用 `SystemBarBackdrop` 对齐 v2。
+6. **互动小说目录**：补卡片顶部 10px 内边距、对齐封面/章节间距，阴影改为 CSS 双层阴影（`0 0 28px rgba(255,245,210,.28), 0 12px 28px rgba(0,0,0,.45)`）。
+7. **单词本空态**：「去阅读」按钮按 v2 实际渲染改为约 54×52 CSS px 的圆形/自适应宽度按钮；列表与选中态已重新对照。
+8. **阅读器细节**：
+   - `QueryCache` 刷新失败时保留上一次成功数据（`QueryState.Error(message, data)`），文章不再因短暂断网被清空；补单测 `queryCacheKeepsLastDataWhenRefreshFails`。
+   - 标星生词下划线改为主色并按字母基线偏移（对齐 `text-underline-offset: 3px` 的视觉效果）。
+   - 非法 id（`<=0`）不再无限骨架屏：阅读器、书籍详情、书单详情直接显示空态/NavBar。
+   - 离开页面时重置阅读器临时状态（展开译文、已加生词、完成态、答题）；阅读设置同步读取初始 DataStore 避免首帧闪烁，字号步进改为原子 `edit` 避免连点丢步（实测 16 → A+ A+ A- → 17）。
+   - 暗色模式弹层：React `.sheet` 背景改为 `var(--color-bg)` 并重建 `assets/web-v2`；原生 `ReaderBottomSheet` 跟随阅读器暗色 palette。暗色阅读页与暗色查词弹层已同屏对照（弹层底色均为 `rgb(22,24,28)`）。
+9. **其他页面与交互**：
+   - 「我的」功能入口在用户信息加载/失败时仍显示。
+   - 书籍详情缺书 CTA 改为高 42 / 水平内边距 16 / 字号 15。
+   - 搜索结果卡片顶部对齐；搜索查询 staleTime 5 分钟。
+   - 书城网格同行卡片等高；空态水平内边距 24dp。
+   - 设置页云端加载/错误态补 12dp 水平外边距；移除设置开关与书单「收藏书单」额外 disabled alpha。
+   - 路由 query 同步：搜索关键词、书城 tag、已读 showTab 读写路由 query；`RouteParser` 重复 query key 取第一个（对齐 `URLSearchParams.get`）。
+
+## 17 路由视觉对照（release 包 vs web 模式）
+
+**方法**：同一份 release APK 安装到 `Pixel_API_36`（1080×2400），`MainActivity --es start_hash` 跑原生、`ReaderActivity --es ui web` 跑同一 APK 内置的 React v2；同一本地后端（`http://10.0.2.2:8787`）与同一路由逐页截图，裁掉顶部 66px 状态栏后，统计 RGB 任一通道差值 > 30 的像素占比。
+
+| 路由 | 审查时（b55308c） | 本次（2026-12-19） |
+|---|---:|---:|
+| stage | 24.9% | 1.5% |
+| home | 12.2% | 2.3% |
+| catalogue | 10.5% | 1.4% |
+| reader | 10.2% | 4.0% |
+| bookdetail | 8.3% | 4.9% |
+| myfile | 6.7% | 3.4% |
+| wordbook | 5.8% | 1.8% |
+| bookmall | 5.5% | 3.4% |
+| search | 3.2% | 1.1% |
+| daily | 3.0% | 1.6% |
+| setting | 2.8% | 1.6% |
+| mynotes | 2.1% | 0.9% |
+| mine | 1.5% | 1.2% |
+| bookshelf | 1.4% | 1.0% |
+| homestory | 1.4% | 0.7% |
+| myreadbooks | 1.2% | 1.0% |
+| bookgroup | 1.1% | 1.1% |
+| **17 路由均值** | **6.4%** | **1.95%** |
+
+**剩余差异说明**：剩余 1–5% 的像素差主要来自字体渲染差异（WebView 平台字体与 Compose 加载系统 NotoSansCJK / 衬线回退的抗锯齿与字重观感不同）、若干页面约 2–3 CSS px 的纵向基线偏移，以及个别长句换行位置差异。数值上并不是「像素级完全一致」，但布局、字号、行高、间距、配色与状态已基本对齐 v2。
+
 ## 测试与验收
 
-- `./gradlew lintDebug testDebugUnitTest` 通过：67 个单元测试（Golden 契约 31、StoryEngine 7、K2 8、K3 6、K4 6、Core 9）。
-- `cd ui && npm test` 通过：56 个测试（含 37 个 golden 用例）。
-- `./gradlew assembleRelease` 通过，R8 包已实机（模拟器）验证：首页、互动小说目录/正文、阅读器、网页版兜底、更新弹窗/下载/未知来源授权后续装均正常。
-- 模拟器回归覆盖：
-  - K0：`--es ui native` 打开原生 tab；v2 升级后正常；返回键行为正常。
-  - K1：推荐/互动小说/书架/我的 四页与 v2 对照；加载、空、出错重试、有数据四态；切等级刷新；书架移出。
-  - K2：首页 → 文章 → 查词 → 加生词 → 单词本看到 → 批量删除；句子笔记新增/删除；目录切章；文末答题；完成阅读与下一章；夜间/字号/译文设置重启后仍保留；阅读时长 30 秒上报与切后台补报。
-  - K3：目录 → 正文（对话/旁白）→ 结局 → 总结 → 重玩；深链 `pageId` 进入指定页；跨章/选项跳转逻辑由 `StoryEngine` 单测覆盖。
-  - K4：书城筛选、书籍详情与加书架、书单、往期、我的档案、我的笔记（查看原文/删除）、已读双 tab、设置、搜索（输入与深链 keyword）。
-  - K5：原生入口、预测性返回返回栈、R8 release 运行、更新流程（版本提示、立即更新、下载、未知来源授权、安装器拉起）、网页兜底入口。
+- `./gradlew lintDebug testDebugUnitTest` 通过：**69 个单元测试**（Golden 契约 31、StoryEngine 7、K2 8、K3 6、K4 6、Core 11，0 失败）。
+- `cd ui && npm test` 通过：**56 个测试**（5 个测试文件，0 失败）。
+- `./gradlew assembleRelease` 通过，release APK **2,410,952 字节**（≤ 5 MB），已重新安装到模拟器并按上表完成 17 路由截图对照。
+- 实机（模拟器）回归补充验证：
+  - 非法文章 id 显示 NavBar + 空态；非法书籍/书单 id 显示空态。
+  - 「我的」在用户接口加载中/失败时仍显示功能入口。
+  - 暗色阅读页、暗色查词弹层背景与卡片配色和 v2 一致。
+  - 标星生词下划线主色 + 基线偏移与 v2 对齐。
+  - 阅读器字号连点 A+ A+ A- 正确落到 17。
+  - 书城 tag、已读 tab 点击后更新筛选与内容；搜索提交同步 keyword 路由。
+  - 单词本空态、列表、选中态对照；书城网格同行卡片等高。
 
 ## 已知说明
 
 - 本地示例后端对 `interactive_story/path_detail` 固定返回空 `pathNodes` 与固定 `storyEntry`，所以「再次进入接着上次进度」无法在本地后端上端到端演示；`StoryEngine.initialPageId` 的优先级（显式 pageId → 上次进度 → 章节入口 → 第一页）已由单元测试覆盖，`?pageId=` 深链已在模拟器验证。
-- 字体回退：Compose 的 `FontFamily.Serif` 与 WebView 的衬线字体在字宽上略有差异，个别长句换行位置与 v2 不完全一致；字号、行高、间距数值均按 CSS 对齐。
-- 单词本空态「去阅读」按钮：React 版因 `.action` 宽度收缩显示成圆形，原生版按 CSS 本意渲染为通栏胶囊按钮。
+- 阅读器查词弹层：暗色背景/卡片/主色已与 v2 一致，但弹层内容总高度与 v2 仍有约 50px 差异（正文衬线字体换行位置不同导致例句卡片行数/高度略有差别），尚未做到完全一致。
+- 字体回退：Compose 的 `FontFamily.Serif` 与 WebView 的衬线字体在字宽上仍有细微差异，个别长句换行位置与 v2 不完全一致。

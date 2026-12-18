@@ -2,6 +2,7 @@ package com.pageturn.reader.feature.reader
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,13 +49,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -85,7 +90,11 @@ import com.pageturn.reader.data.model.ArticleWord
 import com.pageturn.reader.data.model.KnowledgeCard
 import com.pageturn.reader.data.model.NoteItem
 import com.pageturn.reader.data.model.WordDictResult
+import com.pageturn.reader.designsystem.AppTextStyle
+import com.pageturn.reader.designsystem.AppTightTextStyle
+import com.pageturn.reader.designsystem.LocalDesignScale
 import com.pageturn.reader.designsystem.SystemBarAppearance
+import com.pageturn.reader.designsystem.AppFontFamily
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.Empty
 import com.pageturn.reader.designsystem.components.ErrorView
@@ -177,9 +186,17 @@ fun ReaderScreen(
     val quizSubmitted by vm.quizSubmitted.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
 
-    SystemBarAppearance(lightIcons = settings.darkMode)
+    SystemBarAppearance()
     val palette = paletteFor(settings.darkMode)
-    val article = (articleState as? QueryState.Success)?.data
+    val article = when (val state = articleState) {
+        is QueryState.Success -> state.data
+        is QueryState.Error -> state.data
+        else -> null
+    }
+
+    DisposableEffect(vm) {
+        onDispose { vm.resetTransientState() }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val timer = remember(articleId) { ReadingTimer { seconds -> vm.reportReadingTime(seconds) } }
@@ -223,54 +240,64 @@ fun ReaderScreen(
                         Skeleton(rows = 5)
                     }
                 }
-                is QueryState.Error -> {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        ErrorView(message = "文章加载失败", onRetry = vm::retryArticle)
+                is QueryState.Error, is QueryState.Success -> {
+                    val data = when (state) {
+                        is QueryState.Success -> state.data
+                        is QueryState.Error -> state.data
+                        else -> null
                     }
-                }
-                is QueryState.Success -> {
-                    val data = state.data
                     if (data == null) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            Empty(
-                                description = "文章不存在或已下架",
-                                action = {
-                                    Box(
-                                        modifier = Modifier
-                                            .height(44.dp)
-                                            .clip(CircleShape)
-                                            .background(Tokens.Primary)
-                                            .noRippleClickable { onNavigate(Recommend) }
-                                            .padding(horizontal = 24.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = "返回首页",
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                },
-                            )
+                        if (state is QueryState.Error) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                ErrorView(message = "文章加载失败", onRetry = vm::retryArticle)
+                            }
+                        } else {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                Empty(
+                                    description = "文章不存在或已下架",
+                                    action = {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(44.dp)
+                                                .clip(CircleShape)
+                                                .background(Tokens.Primary)
+                                                .noRippleClickable { onNavigate(Recommend) }
+                                                .padding(horizontal = 24.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "返回首页",
+                                                color = Color.White,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                     } else {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            ReaderArticle(
-                                article = articleId.let { data },
-                                palette = palette,
-                                settings = settings,
-                                expandedSentences = expandedSentences,
-                                addedWords = addedWords,
-                                justDone = justDone,
-                                markDonePending = markDonePending,
-                                onWordClick = { word, sentence -> vm.openWord(word, sentence) },
-                                onToggleSentence = vm::toggleSentence,
-                                onOpenNotes = { sentenceId, text -> vm.openNotes(sentenceId, text) },
-                                onOpenQuiz = vm::openQuiz,
-                                onMarkDone = vm::markDone,
-                                onNavigate = onNavigate,
-                            )
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (state is QueryState.Error) {
+                                ErrorView(message = "文章加载失败", onRetry = vm::retryArticle)
+                            }
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                ReaderArticle(
+                                    article = data,
+                                    palette = palette,
+                                    settings = settings,
+                                    expandedSentences = expandedSentences,
+                                    addedWords = addedWords,
+                                    justDone = justDone,
+                                    markDonePending = markDonePending,
+                                    onWordClick = { word, sentence -> vm.openWord(word, sentence) },
+                                    onToggleSentence = vm::toggleSentence,
+                                    onOpenNotes = { sentenceId, text -> vm.openNotes(sentenceId, text) },
+                                    onOpenQuiz = vm::openQuiz,
+                                    onMarkDone = vm::markDone,
+                                    onNavigate = onNavigate,
+                                )
+                            }
                         }
                         ReaderToolbar(
                             palette = palette,
@@ -290,6 +317,10 @@ fun ReaderScreen(
             title = "查词",
             onClose = vm::closeSheet,
             toastMessage = toast,
+            containerColor = palette.bg,
+            titleColor = palette.text,
+            secondaryColor = palette.secondary,
+            handleColor = palette.borderStrong,
         ) {
             if (wordSheet != null) {
                 WordSheetContent(
@@ -312,11 +343,15 @@ fun ReaderScreen(
             title = "阅读设置",
             onClose = vm::closeSheet,
             toastMessage = toast,
+            containerColor = palette.bg,
+            titleColor = palette.text,
+            secondaryColor = palette.secondary,
+            handleColor = palette.borderStrong,
         ) {
             SettingsSheetContent(
                 settings = settings,
                 palette = palette,
-                onSetFontSize = vm::setFontSize,
+                onStepFontSize = vm::stepFontSize,
                 onToggleTranslation = vm::toggleTranslation,
                 onToggleDarkMode = vm::toggleDarkMode,
             )
@@ -329,6 +364,10 @@ fun ReaderScreen(
             title = if (notesSheet?.sentenceId != null) "句子笔记" else "我的笔记",
             onClose = vm::closeSheet,
             toastMessage = toast,
+            containerColor = palette.bg,
+            titleColor = palette.text,
+            secondaryColor = palette.secondary,
+            handleColor = palette.borderStrong,
         ) {
             NotesSheetContent(
                 sheet = notesSheet,
@@ -349,6 +388,10 @@ fun ReaderScreen(
             title = "目录",
             onClose = vm::closeSheet,
             toastMessage = toast,
+            containerColor = palette.bg,
+            titleColor = palette.text,
+            secondaryColor = palette.secondary,
+            handleColor = palette.borderStrong,
         ) {
             TocSheetContent(
                 article = article,
@@ -368,6 +411,10 @@ fun ReaderScreen(
             title = "文末答题",
             onClose = vm::closeSheet,
             toastMessage = toast,
+            containerColor = palette.bg,
+            titleColor = palette.text,
+            secondaryColor = palette.secondary,
+            handleColor = palette.borderStrong,
         ) {
             QuizSheetContent(
                 article = article,
@@ -519,9 +566,11 @@ private fun ReaderArticle(
                 Text(
                     text = article.title,
                     color = palette.text,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 35.sp,
+                    style = AppTightTextStyle.copy(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 35.sp,
+                    ),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 if (article.author.isNotEmpty()) {
@@ -544,7 +593,7 @@ private fun ReaderArticle(
                 Spacer(modifier = Modifier.height(28.dp))
             }
         }
-        items(article.paragraphs, key = { it.id }) { paragraph ->
+        itemsIndexed(article.paragraphs, key = { _, paragraph -> paragraph.id }) { index, paragraph ->
             ParagraphBlock(
                 paragraph = paragraph,
                 userStarWords = article.userStarWords,
@@ -552,6 +601,7 @@ private fun ReaderArticle(
                 showTranslation = settings.showTranslation,
                 expandedSentences = expandedSentences,
                 fontSize = settings.fontSize,
+                isLast = index == article.paragraphs.lastIndex,
                 palette = palette,
                 onWordClick = onWordClick,
                 onToggleSentence = onToggleSentence,
@@ -578,6 +628,7 @@ private class ParagraphSegment(
     val text: AnnotatedString,
     val inlineContent: Map<String, InlineTextContent>,
     val translation: String?,
+    val starredRanges: List<TextRange>,
 )
 
 @Composable
@@ -588,6 +639,7 @@ private fun ParagraphBlock(
     showTranslation: Boolean,
     expandedSentences: Set<Long>,
     fontSize: Int,
+    isLast: Boolean,
     palette: ReaderPalette,
     onWordClick: (ArticleWord, ArticleSentence) -> Unit,
     onToggleSentence: (Long) -> Unit,
@@ -596,6 +648,11 @@ private fun ParagraphBlock(
     val currentOnWord = rememberUpdatedState(onWordClick)
     val currentOnToggle = rememberUpdatedState(onToggleSentence)
     val currentOnNotes = rememberUpdatedState(onOpenNotes)
+    // v2 的正文 font-size 写在 React 内联 style 里，postcss-pxtorem 不会转换，是原始 CSS px。
+    // 这里除以 DesignDensity 的缩放系数，让 16px 字号与 1.9 行高按 v2 的 CSS px 渲染。
+    val designScale = LocalDesignScale.current
+    val contentFontSize = (fontSize / designScale).sp
+    val contentLineHeight = (fontSize * 1.9f / designScale).sp
 
     val segments = remember(
         paragraph,
@@ -622,20 +679,67 @@ private fun ParagraphBlock(
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp)) {
+    // CSS 中最后一段的 margin-bottom:26px 会与 endSection 的 margin-top:32px 折叠，只保留 32px
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = if (isLast) 0.dp else 26.dp)) {
         segments.forEach { segment ->
             if (segment.text.isNotEmpty()) {
-                Text(
-                    text = segment.text,
-                    inlineContent = segment.inlineContent,
-                    style = TextStyle(
-                        color = palette.text,
-                        fontSize = fontSize.sp,
-                        lineHeight = (fontSize * 1.9f).sp,
-                        letterSpacing = 0.1.sp,
-                        fontFamily = FontFamily.Serif,
-                    ),
+                val textStyle = AppTextStyle.copy(
+                    color = palette.text,
+                    fontSize = contentFontSize,
+                    lineHeight = contentLineHeight,
+                    letterSpacing = (0.1f / designScale).sp,
+                    fontFamily = FontFamily.Serif,
                 )
+                if (segment.starredRanges.isEmpty()) {
+                    Text(
+                        text = segment.text,
+                        inlineContent = segment.inlineContent,
+                        style = textStyle,
+                    )
+                } else {
+                    // 对应 CSS .starred { text-decoration-color: primary; text-underline-offset: 3px }
+                    var layoutResult by remember(segment.text) { mutableStateOf<TextLayoutResult?>(null) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = segment.text,
+                            inlineContent = segment.inlineContent,
+                            style = textStyle,
+                            onTextLayout = { layoutResult = it },
+                        )
+                        val layout = layoutResult
+                        if (layout != null) {
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                // CSS text-underline-offset: 3px 是相对字体默认下划线位置（约基线下 0.09em）
+                                // 的偏移，画在字母基线下方，而不是行盒底部。
+                                val offsetPx = ((3f + fontSize * 0.09f) / designScale).dp.toPx()
+                                val stroke = 1.dp.toPx()
+                                for (range in segment.starredRanges) {
+                                    var i = range.start
+                                    while (i < range.end) {
+                                        val line = layout.getLineForOffset(i)
+                                        val firstBox = layout.getBoundingBox(i)
+                                        var maxRight = firstBox.right
+                                        var j = i + 1
+                                        while (j < range.end && layout.getLineForOffset(j) == line) {
+                                            val nextBox = layout.getBoundingBox(j)
+                                            if (nextBox.right > maxRight) maxRight = nextBox.right
+                                            j++
+                                        }
+                                        val y = layout.getLineBaseline(line) + offsetPx
+                                        drawLine(
+                                            color = Tokens.Primary,
+                                            start = Offset(firstBox.left, y),
+                                            end = Offset(maxRight, y),
+                                            strokeWidth = stroke,
+                                            cap = StrokeCap.Round,
+                                        )
+                                        i = j
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             segment.translation?.let { translation ->
                 Box(
@@ -656,7 +760,7 @@ private fun ParagraphBlock(
                         color = palette.secondary,
                         fontSize = 13.sp,
                         lineHeight = 20.8.sp,
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = AppFontFamily,
                     )
                 }
             }
@@ -680,11 +784,13 @@ private fun buildParagraphSegments(
     val segments = mutableListOf<ParagraphSegment>()
     var builder = AnnotatedString.Builder()
     var inline = linkedMapOf<String, InlineTextContent>()
+    var starredRanges = mutableListOf<TextRange>()
 
     fun flush(translation: String?) {
-        segments.add(ParagraphSegment(builder.toAnnotatedString(), inline, translation))
+        segments.add(ParagraphSegment(builder.toAnnotatedString(), inline, translation, starredRanges))
         builder = AnnotatedString.Builder()
         inline = linkedMapOf()
+        starredRanges = mutableListOf()
     }
 
     fun addAction(placeholderId: String, label: String, onClick: () -> Unit) {
@@ -713,7 +819,7 @@ private fun buildParagraphSegments(
                         color = secondaryColor,
                         fontSize = 10.sp,
                         lineHeight = 10.sp,
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = AppFontFamily,
                     )
                 }
                 Spacer(modifier = Modifier.width(2.dp))
@@ -732,15 +838,18 @@ private fun buildParagraphSegments(
                 val starred = userStarWords.contains(lower) || addedWords.contains(lower)
                 val style = SpanStyle(
                     color = if (isKeyWord) Tokens.Primary else textColor,
-                    textDecoration = if (starred) TextDecoration.Underline else null,
                 )
                 val link = LinkAnnotation.Clickable(
                     tag = "word-${word.id}",
                     styles = TextLinkStyles(style = style),
                     linkInteractionListener = { onWord(word, sentence) },
                 )
+                val start = builder.length
                 builder.withLink(link) {
                     append(word.text)
+                }
+                if (starred) {
+                    starredRanges.add(TextRange(start, builder.length))
                 }
             }
         }
@@ -755,7 +864,7 @@ private fun buildParagraphSegments(
     if (builder.length > 0) {
         flush(null)
     } else if (segments.isEmpty()) {
-        segments.add(ParagraphSegment(AnnotatedString(""), emptyMap(), null))
+        segments.add(ParagraphSegment(AnnotatedString(""), emptyMap(), null, emptyList()))
     }
     return segments
 }
@@ -793,7 +902,7 @@ private fun EndSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Tokens.RadiusLg))
                         .background(Tokens.BgMint)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -919,20 +1028,20 @@ private fun ToolButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetHint(text: String) {
+private fun SheetHint(text: String, palette: ReaderPalette) {
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-        Text(text = text, color = Tokens.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(text = text, color = palette.secondary, fontSize = 14.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun SheetHintWithRetry(text: String, onRetry: () -> Unit) {
+private fun SheetHintWithRetry(text: String, palette: ReaderPalette, onRetry: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = text, color = Tokens.TextSecondary, fontSize = 14.sp)
+        Text(text = text, color = palette.secondary, fontSize = 14.sp)
         Text(
             text = "重试",
             color = Tokens.Primary,
@@ -947,15 +1056,15 @@ private fun ContextBox(label: String, english: String, chinese: String?, palette
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusMd))
             .background(Tokens.BgSubtle)
             .padding(12.dp),
     ) {
-        Text(text = label, color = Tokens.TextMuted, fontSize = 11.sp)
+        Text(text = label, color = palette.muted, fontSize = 11.sp)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = english,
-            color = Tokens.Text,
+            color = palette.text,
             fontSize = 14.sp,
             lineHeight = 22.4.sp,
             fontFamily = FontFamily.Serif,
@@ -964,7 +1073,7 @@ private fun ContextBox(label: String, english: String, chinese: String?, palette
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = chinese,
-                color = Tokens.TextSecondary,
+                color = palette.secondary,
                 fontSize = 13.sp,
                 lineHeight = 19.5.sp,
             )
@@ -985,8 +1094,8 @@ private fun WordSheetContent(
     onAddWord: (WordDictResult) -> Unit,
 ) {
     when (wordState) {
-        QueryState.Loading -> SheetHint("查询中…")
-        is QueryState.Error -> SheetHintWithRetry("查询失败", onRetry)
+        QueryState.Loading -> SheetHint("查询中…", palette)
+        is QueryState.Error -> SheetHintWithRetry("查询失败", palette, onRetry)
         is QueryState.Success -> {
             val dict = wordState.data
             val lower = sheet.word.lowercase()
@@ -1003,19 +1112,19 @@ private fun WordSheetContent(
                 ) {
                     Text(
                         text = dict.word,
-                        color = Tokens.Text,
+                        color = palette.text,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     if (dict.phonetic.isNotEmpty()) {
-                        Text(text = dict.phonetic, color = Tokens.TextSecondary, fontSize = 15.sp)
+                        Text(text = dict.phonetic, color = palette.secondary, fontSize = 15.sp)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     dict.means.forEach { mean ->
                         Text(
                             text = mean.type + mean.means,
-                            color = Tokens.Text,
+                            color = palette.text,
                             fontSize = 15.sp,
                             lineHeight = 22.5.sp,
                         )
@@ -1025,7 +1134,7 @@ private fun WordSheetContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Tokens.RadiusMd))
                             .background(Tokens.BgMint)
                             .padding(12.dp),
                     ) {
@@ -1038,7 +1147,7 @@ private fun WordSheetContent(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = matchedCard.explain,
-                            color = Tokens.TextSecondary,
+                            color = palette.secondary,
                             fontSize = 13.sp,
                             lineHeight = 20.8.sp,
                         )
@@ -1070,7 +1179,7 @@ private fun WordSheetContent(
 private fun SettingsSheetContent(
     settings: ReaderSettings,
     palette: ReaderPalette,
-    onSetFontSize: (Int) -> Unit,
+    onStepFontSize: (Int) -> Unit,
     onToggleTranslation: () -> Unit,
     onToggleDarkMode: () -> Unit,
 ) {
@@ -1084,8 +1193,8 @@ private fun SettingsSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                StepButton(text = "A-", enabled = settings.fontSize > 14) {
-                    onSetFontSize(maxOf(14, settings.fontSize - 1))
+                StepButton(text = "A-", palette = palette, enabled = settings.fontSize > 14) {
+                    onStepFontSize(-1)
                 }
                 Text(
                     text = settings.fontSize.toString(),
@@ -1094,8 +1203,8 @@ private fun SettingsSheetContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 24.dp),
                 )
-                StepButton(text = "A+", enabled = settings.fontSize < 24) {
-                    onSetFontSize(minOf(24, settings.fontSize + 1))
+                StepButton(text = "A+", palette = palette, enabled = settings.fontSize < 24) {
+                    onStepFontSize(1)
                 }
             }
         }
@@ -1130,18 +1239,18 @@ private fun SettingRow(
 }
 
 @Composable
-private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepButton(text: String, palette: ReaderPalette, enabled: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(32.dp)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .border(1.dp, Tokens.BorderStrong, CircleShape)
+            .border(1.dp, palette.borderStrong, CircleShape)
             .noRippleClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, color = Tokens.Text, fontSize = 14.sp)
+        Text(text = text, color = palette.text, fontSize = 14.sp)
     }
 }
 
@@ -1187,12 +1296,12 @@ private fun NotesSheetContent(
             ContextBox(label = "选中句子", english = sentenceText, chinese = null, palette = palette)
         }
         when (notesState) {
-            QueryState.Loading -> SheetHint("加载中…")
-            is QueryState.Error -> SheetHintWithRetry("笔记加载失败", onRetry)
+            QueryState.Loading -> SheetHint("加载中…", palette)
+            is QueryState.Error -> SheetHintWithRetry("笔记加载失败", palette, onRetry)
             is QueryState.Success -> {
                 val notes = notesState.data ?: emptyList()
                 if (notes.isEmpty()) {
-                    SheetHint("还没有笔记")
+                    SheetHint("还没有笔记", palette)
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -1212,7 +1321,7 @@ private fun NotesSheetContent(
             BasicTextField(
                 value = noteContent,
                 onValueChange = onContentChange,
-                textStyle = TextStyle(
+                textStyle = AppTextStyle.copy(
                     color = palette.text,
                     fontSize = 14.sp,
                     lineHeight = 21.sp,
@@ -1224,8 +1333,8 @@ private fun NotesSheetContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 84.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, Tokens.BorderStrong, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Tokens.RadiusMd))
+                            .border(1.dp, palette.borderStrong, RoundedCornerShape(Tokens.RadiusMd))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         if (noteContent.isEmpty()) {
@@ -1254,13 +1363,13 @@ private fun NoteRow(note: NoteItem, palette: ReaderPalette, onDelete: (Long) -> 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusMd))
             .background(Tokens.BgSubtle)
             .padding(12.dp),
     ) {
         Text(
             text = note.content,
-            color = Tokens.Text,
+            color = palette.text,
             fontSize = 14.sp,
             lineHeight = 22.4.sp,
         )
@@ -1270,7 +1379,7 @@ private fun NoteRow(note: NoteItem, palette: ReaderPalette, onDelete: (Long) -> 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(text = note.createdAt, color = Tokens.TextMuted, fontSize = 11.sp)
+            Text(text = note.createdAt, color = palette.muted, fontSize = 11.sp)
             Text(
                 text = "删除",
                 color = Tokens.Primary,
@@ -1301,7 +1410,7 @@ private fun TocSheetContent(
             )
         }
         if (chapters.isEmpty()) {
-            SheetHint("暂无目录")
+            SheetHint("暂无目录", palette)
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
                 chapters.forEach { chapter ->
@@ -1366,7 +1475,7 @@ private fun QuizSheetContent(
     onClose: () -> Unit,
 ) {
     if (article == null || article.problems.isEmpty()) {
-        SheetHint("本文暂无题目")
+        SheetHint("本文暂无题目", palette)
         return
     }
     Column(
@@ -1455,9 +1564,9 @@ private fun QuestionBlock(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Tokens.RadiusMd))
                         .background(bgColor)
-                        .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+                        .border(1.dp, borderColor, RoundedCornerShape(Tokens.RadiusMd))
                         .noRippleClickable(enabled = !submitted) { onSelect(oIndex) }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {

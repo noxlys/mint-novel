@@ -57,7 +57,7 @@ class ReaderViewModel(
             cache.observe(listOf("article", articleId)) { readerApi.getArticleData(articleId, bookId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<ArticleDetail?>>(QueryState.Success(null)).asStateFlow()
         }
 
     val notesState: StateFlow<QueryState<List<NoteItem>>> =
@@ -65,7 +65,7 @@ class ReaderViewModel(
             cache.observe(listOf("notes", articleId)) { readerApi.getNotes(articleId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<List<NoteItem>>>(QueryState.Success(emptyList())).asStateFlow()
         }
 
     val cardsState: StateFlow<QueryState<List<KnowledgeCard>>> =
@@ -73,7 +73,7 @@ class ReaderViewModel(
             cache.observe(listOf("cards", articleId)) { readerApi.getKnowledgeCards(articleId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf(QueryState.Loading).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<List<KnowledgeCard>>>(QueryState.Success(emptyList())).asStateFlow()
         }
 
     private val _sheet = MutableStateFlow<ReaderSheet?>(null)
@@ -82,7 +82,7 @@ class ReaderViewModel(
     val wordState: StateFlow<QueryState<WordDictResult>> = _sheet
         .flatMapLatest { current ->
             if (current is ReaderSheet.Word) {
-                cache.observe(listOf("word", current.word.lowercase())) {
+                cache.observe(listOf("word", current.word.lowercase()), staleTimeMs = 5 * 60_000L) {
                     readerApi.queryWordDict(current.word)
                 }
             } else {
@@ -135,6 +135,7 @@ class ReaderViewModel(
     }
 
     fun setFontSize(size: Int) = graph.readerSettingsStore.setFontSize(size)
+    fun stepFontSize(delta: Int) = graph.readerSettingsStore.adjustFontSize(delta)
     fun toggleDarkMode() = graph.readerSettingsStore.toggleDarkMode()
     fun toggleTranslation() = graph.readerSettingsStore.toggleTranslation()
 
@@ -173,6 +174,17 @@ class ReaderViewModel(
     fun closeSheet() {
         _noteContent.value = ""
         _sheet.value = null
+    }
+
+    /** 离开阅读页时重置页面内局部状态（对应 React 重新挂载 ReaderPage）。 */
+    fun resetTransientState() {
+        _sheet.value = null
+        _expandedSentences.value = emptySet()
+        _addedWords.value = emptySet()
+        _justDone.value = false
+        _noteContent.value = ""
+        _quizAnswers.value = emptyMap()
+        _quizSubmitted.value = false
     }
 
     fun setNoteContent(text: String) {

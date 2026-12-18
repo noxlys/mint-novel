@@ -90,7 +90,7 @@ fun StoryCatalogueScreen(
     val switchPending by vm.switchPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
-    SystemBarAppearance(lightIcons = true)
+    SystemBarAppearance()
 
     val book = (bookState as? QueryState.Success)?.data
     val versionsData = (versionsState as? QueryState.Success)?.data
@@ -301,15 +301,21 @@ private fun CatalogueBody(
                 modifier = Modifier
                     .width(268.dp)
                     .shadow(
-                        elevation = 16.dp,
+                        elevation = 24.dp,
                         shape = RoundedCornerShape(18.dp),
                         ambientColor = Color(0xFFFFF5D2).copy(alpha = 0.28f),
+                        spotColor = Color(0xFFFFF5D2).copy(alpha = 0.28f),
+                    )
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = RoundedCornerShape(18.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
                         spotColor = Color.Black.copy(alpha = 0.45f),
                     )
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFFF7F2E4), Color(0xFFEFE7D2)))),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -498,12 +504,12 @@ private fun VersionsSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (switchPending) 0.6f else 1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(Tokens.RadiusMd))
                     .background(if (active) Tokens.PrimarySoft else Color.Transparent)
                     .border(
                         1.dp,
                         if (active) Tokens.Primary else Tokens.BorderStrong,
-                        RoundedCornerShape(8.dp),
+                        RoundedCornerShape(Tokens.RadiusMd),
                     )
                     .noRippleClickable(enabled = !switchPending) { onSelect(version) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -539,7 +545,7 @@ private fun EndingsSheetContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(Tokens.RadiusMd))
                             .background(Tokens.BgSubtle)
                             .padding(12.dp),
                     ) {

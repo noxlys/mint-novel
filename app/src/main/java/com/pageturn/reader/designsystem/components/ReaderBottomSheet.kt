@@ -36,6 +36,10 @@ fun ReaderBottomSheet(
     title: String,
     onClose: () -> Unit,
     toastMessage: String = "",
+    containerColor: Color = Tokens.Bg,
+    titleColor: Color = Tokens.Text,
+    secondaryColor: Color = Tokens.TextSecondary,
+    handleColor: Color = Tokens.BorderStrong,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!open) return
@@ -46,7 +50,7 @@ fun ReaderBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,
-        containerColor = Tokens.Bg,
+        containerColor = containerColor,
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
         scrimColor = Color.Black.copy(alpha = 0.42f),
         dragHandle = {
@@ -58,7 +62,7 @@ fun ReaderBottomSheet(
                     modifier = Modifier
                         .size(36.dp, 4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Tokens.BorderStrong),
+                        .background(handleColor),
                 )
             }
         },
@@ -78,7 +82,7 @@ fun ReaderBottomSheet(
             ) {
                 Text(
                     text = title,
-                    color = Tokens.Text,
+                    color = titleColor,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -87,7 +91,7 @@ fun ReaderBottomSheet(
                     modifier = Modifier.size(30.dp).noRippleClickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = "×", color = Tokens.TextSecondary, fontSize = 24.sp, lineHeight = 24.sp)
+                    Text(text = "×", color = secondaryColor, fontSize = 24.sp, lineHeight = 24.sp)
                 }
             }
             Column(

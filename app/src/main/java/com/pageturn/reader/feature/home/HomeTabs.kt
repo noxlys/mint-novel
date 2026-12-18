@@ -3,18 +3,18 @@ package com.pageturn.reader.feature.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,9 +39,25 @@ fun HomeTabs(active: HomeTab, onSelect: (HomeTab) -> Unit) {
     ) {
         HomeTab.entries.forEach { tab ->
             val selected = tab == active
-            Column(
-                modifier = Modifier.noRippleClickable { onSelect(tab) },
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // 对应 CSS：.tab { position: relative } + .tabActive::after { position:absolute; bottom:-10px }
+            // 指示条绝对定位、不占流，所以文字保持在 52px 高的 tabs 里垂直居中。
+            Box(
+                modifier = Modifier
+                    .noRippleClickable { onSelect(tab) }
+                    .drawBehind {
+                        if (selected) {
+                            val w = 18.dp.toPx()
+                            val h = 8.dp.toPx()
+                            val left = (size.width - w) / 2f
+                            // ::after bottom:-10px, height 8px → 相对文字盒子底部向下偏移 2px
+                            val top = size.height + 2.dp.toPx()
+                            drawOval(
+                                color = Tokens.PrimaryTint,
+                                topLeft = Offset(left, top),
+                                size = Size(w, h),
+                            )
+                        }
+                    },
             ) {
                 Text(
                     text = tab.label,
@@ -50,16 +66,6 @@ fun HomeTabs(active: HomeTab, onSelect: (HomeTab) -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 20.sp,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 18.dp, height = 8.dp)
-                            .background(Tokens.PrimaryTint, CircleShape),
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
             }
         }
     }

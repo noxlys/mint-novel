@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +60,7 @@ import com.pageturn.reader.designsystem.components.ErrorView
 import com.pageturn.reader.designsystem.components.Skeleton
 import com.pageturn.reader.designsystem.noRippleClickable
 import com.pageturn.reader.designsystem.parseHexColor
+import com.pageturn.reader.designsystem.rawCssPx
 
 @Composable
 fun HomeScreen(
@@ -171,11 +173,11 @@ private fun MintCard(
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Tokens.Primary.copy(alpha = 0.12f),
                 spotColor = Tokens.Primary.copy(alpha = 0.12f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(
                 Brush.verticalGradient(
                     0f to Color(0xFFE6FBF8),
@@ -185,23 +187,27 @@ private fun MintCard(
             )
             .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
+        // 对应 v2 WebView 实际盒子：header 高 59.4 CSS px（约 54 设计单位，由根元素 strut 撑开），
+        // 左侧 div 里的 inline span 用基线对齐，标题距顶 18，副标题距顶 28，按钮在 header 内垂直居中。
+        Box(modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 18.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
                 Text(
                     text = "MintDaily",
                     color = Tokens.Primary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "科学分级",
                     color = Tokens.TextSecondary,
                     fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
             Text(
@@ -209,7 +215,9 @@ private fun MintCard(
                 color = Tokens.Primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.noRippleClickable(enabled = !switchPending, onClick = onSwitchLevel),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .noRippleClickable(enabled = !switchPending, onClick = onSwitchLevel),
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -273,8 +281,8 @@ private fun MintCard(
                     tags.forEach { tag ->
                         Box(
                             modifier = Modifier
-                                .border(1.dp, Tokens.Border, RoundedCornerShape(4.dp))
-                                .clip(RoundedCornerShape(4.dp))
+                                .border(1.dp, Tokens.Border, RoundedCornerShape(Tokens.RadiusSm))
+                                .clip(RoundedCornerShape(Tokens.RadiusSm))
                                 .background(Color.White.copy(alpha = 0.7f))
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
@@ -338,8 +346,8 @@ private fun WordbookEntry(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
-            .border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
-            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, Tokens.Border, RoundedCornerShape(Tokens.RadiusLg))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -402,14 +410,15 @@ private fun HotCard(rank: Int, book: BookBrief, apiBase: String, onClick: () -> 
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box {
@@ -474,7 +483,7 @@ private fun FreeCard(freeBook: DailyFreeBook, onNavigate: (AppRoute) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(parseHexColor(freeBook.backgroundColor, Color(0xFFD3AF73)))
             .padding(16.dp),
     ) {
@@ -519,7 +528,7 @@ private fun QuoteCard(quote: DailyQuote) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.BgMint)
             .padding(16.dp),
     ) {

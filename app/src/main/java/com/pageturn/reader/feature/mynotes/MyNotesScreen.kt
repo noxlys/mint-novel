@@ -52,7 +52,7 @@ fun MyNotesScreen(
     val notesState by vm.notesState.collectAsStateWithLifecycle()
     val deletePending by vm.deletePending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     Box(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -97,11 +97,11 @@ fun MyNotesScreen(
                                             .fillMaxWidth()
                                             .shadow(
                                                 elevation = 4.dp,
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = RoundedCornerShape(Tokens.RadiusLg),
                                                 ambientColor = Color.Black.copy(alpha = 0.05f),
                                                 spotColor = Color.Black.copy(alpha = 0.05f),
                                             )
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(Tokens.RadiusLg))
                                             .background(Tokens.Bg)
                                             .padding(14.dp),
                                     ) {

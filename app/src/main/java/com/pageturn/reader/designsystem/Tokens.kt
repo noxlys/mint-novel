@@ -1,5 +1,6 @@
 package com.pageturn.reader.designsystem
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,11 +33,11 @@ object Tokens {
     val FontXl = 20.sp
     val Font2Xl = 24.sp
 
-    val RadiusSm = 4.dp
-    val RadiusMd = 8.dp
-    val RadiusLg = 12.dp
-    val RadiusXl = 16.dp
-    val RadiusPill = 999.dp
+    // tokens.css 的 :root 被 postcss-pxtorem 排除，这些值在 v2 中是原始 CSS px（不随设计单位放大）。
+    val RadiusSm: androidx.compose.ui.unit.Dp @Composable get() = rawCssPx(4f)
+    val RadiusMd: androidx.compose.ui.unit.Dp @Composable get() = rawCssPx(8f)
+    val RadiusLg: androidx.compose.ui.unit.Dp @Composable get() = rawCssPx(12f)
+    val RadiusXl: androidx.compose.ui.unit.Dp @Composable get() = rawCssPx(16f)
 
     val Space1 = 4.dp
     val Space2 = 8.dp
@@ -46,5 +47,5 @@ object Tokens {
     val Space6 = 24.dp
     val Space8 = 32.dp
 
-    val TabBarHeight = 52.dp
+    val TabBarHeight: androidx.compose.ui.unit.Dp @Composable get() = rawCssPx(52f)
 }

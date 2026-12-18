@@ -57,7 +57,7 @@ fun DailyArticleScreen(
     val vm: DailyArticleViewModel = viewModel { DailyArticleViewModel(graph) }
     val dailyState by vm.dailyState.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     val articles = (dailyState as? QueryState.Success)?.data?.pageItems ?: emptyList()
 
@@ -120,11 +120,11 @@ private fun DailyCard(article: ArticleBrief, apiBase: String, onClick: () -> Uni
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),

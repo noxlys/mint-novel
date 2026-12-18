@@ -47,6 +47,7 @@ import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.model.ArticleBrief
 import com.pageturn.reader.data.model.BookBrief
 import com.pageturn.reader.designsystem.SystemBarAppearance
+import com.pageturn.reader.designsystem.AppTextStyle
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.BookCover
 import com.pageturn.reader.designsystem.components.Empty
@@ -60,6 +61,7 @@ fun SearchScreen(
     initialKeyword: String?,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onKeywordChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
@@ -69,7 +71,7 @@ fun SearchScreen(
     val keyword by vm.keyword.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf(keyword) }
     var focused by remember { mutableStateOf(false) }
-    SystemBarAppearance(lightIcons = false)
+    SystemBarAppearance()
 
     val hasKeyword = keyword.isNotEmpty()
     val loading = booksState is QueryState.Loading || articlesState is QueryState.Loading
@@ -94,7 +96,9 @@ fun SearchScreen(
     val matchedArticles = results.second
 
     fun submit() {
-        vm.setKeyword(input)
+        val next = input.trim()
+        vm.setKeyword(next)
+        onKeywordChange(next)
     }
 
     Column(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
@@ -108,7 +112,7 @@ fun SearchScreen(
                 value = input,
                 onValueChange = { input = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Tokens.Text, fontSize = 14.sp),
+                textStyle = AppTextStyle.copy(color = Tokens.Text, fontSize = 14.sp),
                 cursorBrush = SolidColor(Tokens.Primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit() }),
@@ -235,15 +239,15 @@ private fun ResultCard(onClick: () -> Unit, content: @Composable androidx.compos
             .fillMaxWidth()
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Tokens.RadiusLg),
                 ambientColor = Color.Black.copy(alpha = 0.05f),
                 spotColor = Color.Black.copy(alpha = 0.05f),
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
             .noRippleClickable(onClick = onClick)
             .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )

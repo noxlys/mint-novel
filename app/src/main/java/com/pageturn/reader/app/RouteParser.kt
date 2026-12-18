@@ -103,7 +103,7 @@ object RouteParser {
             val idx = pair.indexOf('=')
             val key = decode(if (idx >= 0) pair.substring(0, idx) else pair)
             val value = if (idx >= 0) decode(pair.substring(idx + 1)) else ""
-            result[key] = value
+            if (!result.containsKey(key)) result[key] = value
         }
         return result
     }

@@ -1,0 +1,1 @@
+import{t as r}from"./index-cc969bf9.js";import{g as t}from"./interactiveFiction-5109a628.js";const e=o=>o===void 0?void 0:"book-summary-".concat(o);function u(o){return r(e(o),async()=>await t(o))}export{u};

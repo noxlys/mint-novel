@@ -1,0 +1,421 @@
+package com.mintnovel.app;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+
+    private static final String START_URL = "https://reading.baicizhan.com/h5/moon-reading.html";
+    private static final String LOCAL_HOST = "reading.baicizhan.com";
+    private static final String CDN_HOST = "ali.bczcdn.com";
+    private static final String CDN_ASSET_PREFIX = "/moon-reading/assets/";
+    private static final String MINT_FONT_PREFIX = "/mint-reading/yzy/";
+
+    private WebView webView;
+    private ProgressBar progressBar;
+    private String apiBase;
+
+    private void resolveApiBase() {
+        String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
+        if (fromIntent != null && !fromIntent.trim().isEmpty()) {
+            apiBase = fromIntent.trim();
+            getSharedPreferences("mint", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
+        } else {
+            apiBase = getSharedPreferences("mint", MODE_PRIVATE).getString("api_base", "http://10.0.2.2:8787");
+        }
+        while (apiBase.endsWith("/")) {
+            apiBase = apiBase.substring(0, apiBase.length() - 1);
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        resolveApiBase();
+
+        Window window = getWindow();
+        window.setStatusBarColor(Color.WHITE);
+        window.setNavigationBarColor(Color.WHITE);
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        window.getDecorView().setSystemUiVisibility(flags);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.WHITE);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.WHITE);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setIndeterminate(true);
+        progressBar.setIndeterminateTintList(ColorStateList.valueOf(0xFF00B4AA));
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
+        progressParams.gravity = Gravity.TOP;
+        progressBar.setLayoutParams(progressParams);
+        progressBar.setVisibility(View.GONE);
+
+        root.addView(webView);
+        root.addView(progressBar);
+        setContentView(root);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setSupportMultipleWindows(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        WebView.setWebContentsDebuggingEnabled(true);
+
+        webView.addJavascriptInterface(new OfflineBridge(), "MintNovel");
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new MintWebViewClient());
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(startUrl());
+        }
+    }
+
+    private String startUrl() {
+        String hash = getIntent() != null ? getIntent().getStringExtra("start_hash") : null;
+        if (hash != null && !hash.trim().isEmpty()) {
+            hash = hash.trim();
+            if (!hash.startsWith("#")) {
+                hash = "#" + hash;
+            }
+            return START_URL + hash;
+        }
+        return START_URL;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private class MintWebViewClient extends WebViewClient {
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            String scheme = uri.getScheme();
+            if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                return false;
+            }
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                startActivity(intent);
+            } catch (Exception ignored) {
+                // Ignore unsupported schemes such as bcz://, weixin://, etc.
+            }
+            return true;
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            super.onPageStarted(view, url, favicon);
+            progressBar.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            progressBar.setVisibility(View.GONE);
+            CookieManager.getInstance().flush();
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            super.onReceivedError(view, request, error);
+            if (request.isForMainFrame()) {
+                String url = request.getUrl() == null ? "" : request.getUrl().toString();
+                if (url.startsWith("https://" + LOCAL_HOST + "/") || url.startsWith("http://" + LOCAL_HOST + "/")) {
+                    showOfflinePage();
+                }
+            }
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri uri = request.getUrl();
+            if (uri == null) {
+                return null;
+            }
+            String host = uri.getHost();
+            String path = uri.getPath();
+            if (host == null || path == null) {
+                return null;
+            }
+            if (LOCAL_HOST.equalsIgnoreCase(host) && path.startsWith("/h5/static/")) {
+                String rest = path.substring("/h5/static/".length());
+                String qs = uri.getEncodedQuery();
+                String target = apiBase + "/static/" + rest + (qs != null ? "?" + qs : "");
+                return proxyGet(target);
+            }
+            if (LOCAL_HOST.equalsIgnoreCase(host) && path.startsWith("/h5/")) {
+                String rel = path.substring("/h5/".length());
+                return serveAsset(rel, true);
+            }
+            if (CDN_HOST.equalsIgnoreCase(host)) {
+                if (path.startsWith(CDN_ASSET_PREFIX)) {
+                    String rel = "assets/" + path.substring(CDN_ASSET_PREFIX.length());
+                    return serveAsset(rel, false);
+                }
+                if (path.startsWith(MINT_FONT_PREFIX)) {
+                    String rel = "assets/fonts/" + path.substring(MINT_FONT_PREFIX.length());
+                    return serveAsset(rel, false);
+                }
+                if (path.startsWith("//")) {
+                    String stem = path.substring(2);
+                    WebResourceResponse response = serveAsset("assets/images/" + stem + ".png", false);
+                    if (response != null) {
+                        return response;
+                    }
+                    return serveAsset("assets/images/" + stem + ".jpg", false);
+                }
+            }
+            if ("ali.baicizhan.com".equalsIgnoreCase(host) && path.startsWith("/readin/images/")) {
+                return serveAsset("assets/images/" + path.substring("/readin/images/".length()), false);
+            }
+            return null;
+        }
+    }
+
+    private WebResourceResponse serveAsset(String relPath, boolean html) {
+        if (relPath == null || relPath.isEmpty()) {
+            return null;
+        }
+        if (relPath.contains("..") || relPath.startsWith("/") || relPath.contains("\\")) {
+            return null;
+        }
+        try {
+            InputStream stream = getAssets().open("web/" + relPath);
+            String mime = mimeType(relPath);
+            if ("text/html".equals(mime)) {
+                byte[] raw = readAllBytes(stream);
+                stream.close();
+                String page = new String(raw, StandardCharsets.UTF_8);
+                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase) + ";</script>";
+                if (page.contains("<head>")) {
+                    page = page.replace("<head>", "<head>" + inject);
+                } else {
+                    page = inject + page;
+                }
+                stream = new ByteArrayInputStream(page.getBytes(StandardCharsets.UTF_8));
+            }
+            String encoding = isTextMime(mime) ? "utf-8" : null;
+            WebResourceResponse response = new WebResourceResponse(mime, encoding, stream);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "public, max-age=31536000");
+            response.setResponseHeaders(headers);
+            return response;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private WebResourceResponse proxyGet(String targetUrl) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(targetUrl).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(10000);
+            conn.setRequestMethod("GET");
+            int code = conn.getResponseCode();
+            InputStream stream = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+            if (stream == null) {
+                return null;
+            }
+            String contentType = conn.getContentType();
+            String mime = "application/octet-stream";
+            if (contentType != null) {
+                int semi = contentType.indexOf(';');
+                mime = (semi >= 0 ? contentType.substring(0, semi) : contentType).trim();
+            }
+            String encoding = isTextMime(mime) ? "utf-8" : null;
+            WebResourceResponse response = new WebResourceResponse(mime, encoding, stream);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "public, max-age=3600");
+            response.setResponseHeaders(headers);
+            return response;
+        } catch (IOException e) {
+            if (conn != null) {
+                conn.disconnect();
+            }
+            return null;
+        }
+    }
+
+    private static byte[] readAllBytes(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int n;
+        while ((n = in.read(buffer)) != -1) {
+            out.write(buffer, 0, n);
+        }
+        return out.toByteArray();
+    }
+
+    private static String jsString(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static boolean isTextMime(String mime) {
+        return mime.startsWith("text/")
+                || mime.equals("application/javascript")
+                || mime.equals("application/json")
+                || mime.equals("image/svg+xml");
+    }
+
+    private static String mimeType(String path) {
+        String lower = path.toLowerCase();
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".ttf")) return "font/ttf";
+        if (lower.endsWith(".otf")) return "font/otf";
+        if (lower.endsWith(".woff")) return "font/woff";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".wav")) return "audio/wav";
+        if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".wasm")) return "application/wasm";
+        return "application/octet-stream";
+    }
+
+    private void showOfflinePage() {
+        progressBar.setVisibility(View.GONE);
+        String html = "<!doctype html><html><head><meta charset='utf-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<style>body{margin:0;font-family:-apple-system,'PingFang SC',sans-serif;background:#fff;color:#333;"
+                + "display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}"
+                + ".box{padding:32px 24px}.logo{width:72px;height:72px;border-radius:18px;background:#e5f7f6;"
+                + "display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:32px;color:#00b4aa}"
+                + "h1{font-size:18px;margin:0 0 8px;color:#282828}p{font-size:14px;color:#808080;line-height:22px;margin:0 0 22px}"
+                + "button{border:0;background:#00b4aa;color:#fff;font-size:15px;padding:11px 28px;border-radius:999px}"
+                + "</style></head><body><div class='box'><div class='logo'>M</div>"
+                + "<h1>网络不可用</h1><p>请检查网络连接后重试</p>"
+                + "<button onclick='MintNovel.retry()'>重新加载</button></div></body></html>";
+        webView.loadDataWithBaseURL(START_URL, html, "text/html", "utf-8", null);
+    }
+
+    private class OfflineBridge {
+        @JavascriptInterface
+        public void retry() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    progressBar.setVisibility(View.VISIBLE);
+                    webView.loadUrl(startUrl());
+                }
+            });
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            webView.saveState(outState);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.setWebViewClient(new WebViewClient());
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

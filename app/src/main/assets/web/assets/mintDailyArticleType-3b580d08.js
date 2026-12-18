@@ -1,0 +1,1 @@
+import{s as e}from"./index-cc969bf9.js";const i="MD_article_type",c=["recommended-difficulty","challenge-difficulty"],n=new Set(c),r=t=>typeof t=="string"&&n.has(t),o=()=>{const t=e(i);return r(t)?t:void 0};export{i as M,o as g};

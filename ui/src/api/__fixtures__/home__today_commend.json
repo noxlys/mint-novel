@@ -1,0 +1,75 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "current_time": "2026-12-18 20:53:10",
+    "read_level_assessment": "L3",
+    "cur_mint_daily_level": "L3",
+    "mint_daily_levels": [
+      {
+        "read_level": "L1",
+        "display_name": "0-0.5k",
+        "order": 1
+      },
+      {
+        "read_level": "L2",
+        "display_name": "0.5-1k",
+        "order": 2
+      },
+      {
+        "read_level": "L3",
+        "display_name": "1-2k",
+        "order": 3
+      },
+      {
+        "read_level": "L4",
+        "display_name": "2-3.5k",
+        "order": 4
+      },
+      {
+        "read_level": "L5",
+        "display_name": "3.5-4.5k",
+        "order": 5
+      },
+      {
+        "read_level": "L6",
+        "display_name": "4.5-6k",
+        "order": 6
+      },
+      {
+        "read_level": "L7",
+        "display_name": "6k+",
+        "order": 7
+      }
+    ],
+    "today_article": [
+      {
+        "article_id": 1005,
+        "sku_chapter_id": 0,
+        "sku_lesson_id": 0,
+        "book_id": 103,
+        "book_version_id": 103,
+        "title": "The Fox and the Crow",
+        "title_cn": "狐狸和乌鸦",
+        "recommend": "The Fox and the Crow",
+        "author": "伊索",
+        "thumbnail": "/h5/static/cover/103.svg",
+        "cover_img": "/h5/static/cover/103.svg",
+        "words_count": 51,
+        "online_time": "2026-12-17 00:00:00",
+        "is_editor_selected": 1,
+        "is_read_done": 0,
+        "read_count": 0,
+        "comment_count": 0,
+        "tags": [
+          "寓言",
+          "哲理",
+          "入门"
+        ],
+        "has_explain": 0,
+        "grade": 400,
+        "grade_show_name": "中阶"
+      }
+    ]
+  }
+}

@@ -1,0 +1,902 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "id": 1005,
+    "grade": 400,
+    "book_version_id": 103,
+    "book_id": 103,
+    "chapter": 1,
+    "article_type": "article",
+    "title": "The Fox and the Crow",
+    "title_cn": "狐狸和乌鸦",
+    "author": "伊索",
+    "rewriter": null,
+    "source": null,
+    "can_read": 1,
+    "has_next_article": true,
+    "next_article_is_online": true,
+    "article_info": {
+      "articleId": 1005,
+      "content": {
+        "id": null,
+        "text": null,
+        "paragraphs": [
+          {
+            "id": 1005052,
+            "paragraphStyle": null,
+            "relationIds": null,
+            "sentences": [
+              {
+                "id": 1005000,
+                "relationIds": null,
+                "text": "A crow found a piece of cheese and flew into a tree to eat it.",
+                "explain": null,
+                "translate": "一只乌鸦找到了一块奶酪，飞到树上准备吃掉它。",
+                "aiTranslate": "一只乌鸦找到了一块奶酪，飞到树上准备吃掉它。",
+                "imgs": null,
+                "videos": null,
+                "words": [
+                  {
+                    "id": 1005001,
+                    "text": "A",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005002,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005003,
+                    "text": "crow",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005004,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005005,
+                    "text": "found",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005006,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005007,
+                    "text": "a",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005008,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005009,
+                    "text": "piece",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005010,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005011,
+                    "text": "of",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005012,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005013,
+                    "text": "cheese",
+                    "exams": [
+                      "中考"
+                    ],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005014,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005015,
+                    "text": "and",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005016,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005017,
+                    "text": "flew",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005018,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005019,
+                    "text": "into",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005020,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005021,
+                    "text": "a",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005022,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005023,
+                    "text": "tree",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005024,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005025,
+                    "text": "to",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005026,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005027,
+                    "text": "eat",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005028,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005029,
+                    "text": "it",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005030,
+                    "text": ".",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 2
+                  }
+                ]
+              },
+              {
+                "id": 1005031,
+                "relationIds": null,
+                "text": "A fox saw her and wanted the cheese very much.",
+                "explain": null,
+                "translate": "一只狐狸看见了，非常想得到那块奶酪。",
+                "aiTranslate": "一只狐狸看见了，非常想得到那块奶酪。",
+                "imgs": null,
+                "videos": null,
+                "words": [
+                  {
+                    "id": 1005032,
+                    "text": "A",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005033,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005034,
+                    "text": "fox",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005035,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005036,
+                    "text": "saw",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005037,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005038,
+                    "text": "her",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005039,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005040,
+                    "text": "and",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005041,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005042,
+                    "text": "wanted",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005043,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005044,
+                    "text": "the",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005045,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005046,
+                    "text": "cheese",
+                    "exams": [
+                      "中考"
+                    ],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005047,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005048,
+                    "text": "very",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005049,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005050,
+                    "text": "much",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005051,
+                    "text": ".",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": 1005108,
+            "paragraphStyle": null,
+            "relationIds": null,
+            "sentences": [
+              {
+                "id": 1005053,
+                "relationIds": null,
+                "text": "The fox praised the crow’s beautiful voice and asked her to sing.",
+                "explain": null,
+                "translate": "狐狸夸赞乌鸦的嗓音动听，请她唱一首歌。",
+                "aiTranslate": "狐狸夸赞乌鸦的嗓音动听，请她唱一首歌。",
+                "imgs": null,
+                "videos": null,
+                "words": [
+                  {
+                    "id": 1005054,
+                    "text": "The",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005055,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005056,
+                    "text": "fox",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005057,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005058,
+                    "text": "praised",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005059,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005060,
+                    "text": "the",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005061,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005062,
+                    "text": "crow’s",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005063,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005064,
+                    "text": "beautiful",
+                    "exams": [
+                      "中考"
+                    ],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005065,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005066,
+                    "text": "voice",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005067,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005068,
+                    "text": "and",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005069,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005070,
+                    "text": "asked",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005071,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005072,
+                    "text": "her",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005073,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005074,
+                    "text": "to",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005075,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005076,
+                    "text": "sing",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005077,
+                    "text": ".",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 2
+                  }
+                ]
+              },
+              {
+                "id": 1005078,
+                "relationIds": null,
+                "text": "When the crow opened her mouth, the cheese fell down into the fox’s hands.",
+                "explain": null,
+                "translate": "乌鸦一张嘴，奶酪就掉进了狐狸的手里。",
+                "aiTranslate": "乌鸦一张嘴，奶酪就掉进了狐狸的手里。",
+                "imgs": null,
+                "videos": null,
+                "words": [
+                  {
+                    "id": 1005079,
+                    "text": "When",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005080,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005081,
+                    "text": "the",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005082,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005083,
+                    "text": "crow",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005084,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005085,
+                    "text": "opened",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005086,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005087,
+                    "text": "her",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005088,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005089,
+                    "text": "mouth",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005090,
+                    "text": ",",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 2
+                  },
+                  {
+                    "id": 1005091,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005092,
+                    "text": "the",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005093,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005094,
+                    "text": "cheese",
+                    "exams": [
+                      "中考"
+                    ],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005095,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005096,
+                    "text": "fell",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005097,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005098,
+                    "text": "down",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005099,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005100,
+                    "text": "into",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005101,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005102,
+                    "text": "the",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005103,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005104,
+                    "text": "fox’s",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005105,
+                    "text": " ",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 1
+                  },
+                  {
+                    "id": 1005106,
+                    "text": "hands",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 0
+                  },
+                  {
+                    "id": 1005107,
+                    "text": ".",
+                    "exams": [],
+                    "relationIds": null,
+                    "type": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "audio_list": {},
+    "thumbnail": "/h5/static/cover/103.svg",
+    "cover_img": "/h5/static/cover/103.svg",
+    "words_count": 51,
+    "check_status": 0,
+    "is_published": 1,
+    "online_time": "2026-12-17 00:00:00",
+    "today_read_count": 1,
+    "total_read_count": 10,
+    "user_read_info": {
+      "is_done": 0,
+      "first_done_at": null,
+      "last_read_at": null,
+      "result": "",
+      "user_answers": null
+    },
+    "favor_count": 1,
+    "is_user_favored": 0,
+    "problem_info": null,
+    "summary_info": null,
+    "previous_article_id": null,
+    "is_in_bookshelf": 0,
+    "book": {
+      "name": "Aesop’s Fables",
+      "name_cn": "伊索寓言",
+      "author": "伊索",
+      "author_en": "Aesop",
+      "nationality": "古希腊",
+      "grade": 400,
+      "grade_show_name": "中阶",
+      "douban_score": "8.8",
+      "recommend_percent": 90,
+      "intro_detail": "短小精悍的寓言故事，在简单的叙述里藏着关于诚实、友谊与智慧的道理。",
+      "tags": [
+        "寓言",
+        "哲理",
+        "入门"
+      ],
+      "option_tags": [
+        "入门必读"
+      ],
+      "chapter_count": 2,
+      "book_version_id": 103,
+      "book_id": 103,
+      "chapter_simple_info": [
+        {
+          "chapter_id": 1005,
+          "sku_lesson_id": null,
+          "chapter_num": 1,
+          "is_online": 1,
+          "chapter_title": "The Fox and the Crow",
+          "chapter_title_cn": "狐狸和乌鸦",
+          "chapter_author": "伊索",
+          "chapter_over_img": "/h5/static/cover/103.svg",
+          "chapter_thumbnail_img": "/h5/static/cover/103.svg",
+          "words_count": 51
+        },
+        {
+          "chapter_id": 1006,
+          "sku_lesson_id": null,
+          "chapter_num": 2,
+          "is_online": 1,
+          "chapter_title": "The Tortoise and the Hare",
+          "chapter_title_cn": "龟兔赛跑",
+          "chapter_author": "伊索",
+          "chapter_over_img": "/h5/static/cover/103.svg",
+          "chapter_thumbnail_img": "/h5/static/cover/103.svg",
+          "words_count": 61
+        }
+      ],
+      "reading_mode": 0,
+      "cover_img": "",
+      "thumbnail_img": "",
+      "intro": "短小精悍的寓言故事，在简单的叙述里藏着关于诚实、友谊与智慧的道理。",
+      "buy_status": 1,
+      "readable": true,
+      "is_in_bookshelf": false,
+      "read_done_article_ids": [],
+      "word_count": 0,
+      "words_count": 0
+    },
+    "user_star_words": []
+  }
+}

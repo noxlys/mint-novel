@@ -1,0 +1,15 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": [
+    {
+      "material": "{\"name\":\"推荐\",\"url\":\"/free-read/recommend\",\"order\":1}"
+    },
+    {
+      "material": "{\"name\":\"文章\",\"url\":\"/free-read/articles\",\"order\":2}"
+    },
+    {
+      "material": "{\"name\":\"互动小说\",\"url\":\"/free-read/interactive-fiction\",\"order\":3}"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "name": "The Gift of the Magi",
+    "name_cn": "麦琪的礼物",
+    "author": "欧·亨利",
+    "author_en": "O. Henry",
+    "nationality": "美国",
+    "grade": 600,
+    "grade_show_name": "高阶",
+    "douban_score": "9.2",
+    "recommend_percent": 96,
+    "intro_detail": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+    "tags": [
+      "小说",
+      "爱情",
+      "温暖"
+    ],
+    "option_tags": [
+      "经典常读"
+    ],
+    "chapter_count": 2,
+    "book_version_id": 101,
+    "book_id": 101,
+    "chapter_simple_info": [
+      {
+        "chapter_id": 1001,
+        "sku_lesson_id": null,
+        "chapter_num": 1,
+        "is_online": 1,
+        "chapter_title": "The Gift of the Magi",
+        "chapter_title_cn": "麦琪的礼物",
+        "chapter_author": "欧·亨利",
+        "chapter_over_img": "/h5/static/cover/101.svg",
+        "chapter_thumbnail_img": "/h5/static/cover/101.svg",
+        "words_count": 84
+      },
+      {
+        "chapter_id": 1002,
+        "sku_lesson_id": null,
+        "chapter_num": 2,
+        "is_online": 1,
+        "chapter_title": "The Gift of the Magi · Part II",
+        "chapter_title_cn": "麦琪的礼物（下）",
+        "chapter_author": "欧·亨利",
+        "chapter_over_img": "/h5/static/cover/101.svg",
+        "chapter_thumbnail_img": "/h5/static/cover/101.svg",
+        "words_count": 83
+      }
+    ],
+    "reading_mode": 0,
+    "cover_img": "",
+    "thumbnail_img": "",
+    "intro": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+    "buy_status": 1,
+    "readable": true,
+    "is_in_bookshelf": false,
+    "read_done_article_ids": [],
+    "word_count": 0,
+    "words_count": 0
+  }
+}

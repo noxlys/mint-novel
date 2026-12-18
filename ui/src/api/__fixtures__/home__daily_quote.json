@@ -1,0 +1,18 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "online_date": "2026-12-17",
+    "sentence": "They were wise, those two young people, and their love was the greatest gift of all.",
+    "translate": "这两个年轻人是有智慧的，而他们的爱就是最珍贵的礼物。",
+    "editor_note": "每日金句",
+    "book_id": 101,
+    "title_cn": "麦琪的礼物",
+    "name_cn": "麦琪的礼物",
+    "title": "The Gift of the Magi",
+    "author": "欧·亨利",
+    "nationality": "美国",
+    "cover_img": "/static/cover/101.svg",
+    "background_color": "#F2E7D5"
+  }
+}

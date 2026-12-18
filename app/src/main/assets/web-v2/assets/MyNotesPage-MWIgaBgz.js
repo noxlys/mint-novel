@@ -1,0 +1,1 @@
+import{t as e}from"./PagePlaceholder-DI1jfQZJ.js";import{w as t}from"./index-DKmyFZdA.js";var n=t();function r(){return n.jsx(e,{title:`我的笔记`,description:`待迁移：笔记列表与删除。`})}export{r as default};

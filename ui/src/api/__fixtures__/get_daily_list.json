@@ -1,0 +1,63 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "page_items": [
+      {
+        "article_id": 1006,
+        "book_id": 103,
+        "book_version_id": 103,
+        "chapter": 2,
+        "title": "The Tortoise and the Hare",
+        "title_cn": "龟兔赛跑",
+        "author": "伊索",
+        "cover_img": "/h5/static/cover/103.svg",
+        "thumbnail": "/h5/static/cover/103.svg",
+        "words_count": 61,
+        "grade": 400,
+        "grade_show_name": "中阶",
+        "tags": [
+          "寓言",
+          "哲理",
+          "入门"
+        ],
+        "reading_mode": 0,
+        "name": "Aesop’s Fables",
+        "name_cn": "伊索寓言",
+        "intro_detail": "短小精悍的寓言故事，在简单的叙述里藏着关于诚实、友谊与智慧的道理。",
+        "can_read": 1,
+        "online_time": "2026-12-17 00:00:00",
+        "article_type": "article",
+        "is_read_done": false
+      },
+      {
+        "article_id": 1001,
+        "book_id": 101,
+        "book_version_id": 101,
+        "chapter": 1,
+        "title": "The Gift of the Magi",
+        "title_cn": "麦琪的礼物",
+        "author": "欧·亨利",
+        "cover_img": "/h5/static/cover/101.svg",
+        "thumbnail": "/h5/static/cover/101.svg",
+        "words_count": 84,
+        "grade": 600,
+        "grade_show_name": "高阶",
+        "tags": [
+          "小说",
+          "爱情",
+          "温暖"
+        ],
+        "reading_mode": 0,
+        "name": "The Gift of the Magi",
+        "name_cn": "麦琪的礼物",
+        "intro_detail": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+        "can_read": 1,
+        "online_time": "2026-12-17 00:00:00",
+        "article_type": "article",
+        "is_read_done": false
+      }
+    ],
+    "page_over": true
+  }
+}

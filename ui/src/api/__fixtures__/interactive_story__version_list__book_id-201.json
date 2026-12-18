@@ -1,0 +1,14 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "versions": [
+      {
+        "versionId": 1,
+        "originVersion": true,
+        "name": "初次记忆版"
+      }
+    ],
+    "activeVersionId": 1
+  }
+}

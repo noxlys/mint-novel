@@ -1,0 +1,9 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "isEnded": false,
+    "endingChapter": null,
+    "endingArticleId": null
+  }
+}

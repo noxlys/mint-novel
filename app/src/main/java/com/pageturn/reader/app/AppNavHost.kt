@@ -13,22 +13,30 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.pageturn.reader.feature.bookdetail.BookDetailScreen
+import com.pageturn.reader.feature.bookgroup.BookGroupDetailScreen
+import com.pageturn.reader.feature.bookmall.BookMallScreen
 import com.pageturn.reader.feature.bookshelf.BookshelfScreen
+import com.pageturn.reader.feature.daily.DailyArticleScreen
 import com.pageturn.reader.feature.home.HomeScreen
 import com.pageturn.reader.feature.home.HomeTab
 import com.pageturn.reader.feature.homeStory.HomeStoryScreen
 import com.pageturn.reader.feature.mine.MineScreen
+import com.pageturn.reader.feature.myfile.MyFileScreen
+import com.pageturn.reader.feature.mynotes.MyNotesScreen
+import com.pageturn.reader.feature.myreadbooks.MyReadBooksScreen
 import com.pageturn.reader.feature.reader.ReaderScreen
+import com.pageturn.reader.feature.search.SearchScreen
+import com.pageturn.reader.feature.setting.SettingScreen
 import com.pageturn.reader.feature.story.StoryCatalogueScreen
 import com.pageturn.reader.feature.story.StoryStageScreen
 import com.pageturn.reader.feature.wordbook.WordbookScreen
 
 /** 当前已实现的原生路由；未实现的页面走 v2 网页兜底（§4.3 第 3 条）。 */
 fun isRouteImplemented(route: AppRoute): Boolean = when (route) {
-    Recommend, HomeStory, Bookshelf, Mine -> true
-    is Reader, WordsBook -> true
-    is StoryCatalogue, is StoryStage -> true
-    else -> false
+    Recommend, HomeStory, Bookshelf, Mine, WordsBook, DailyArticle, MyFile, MyNotes, Setting -> true
+    is Reader, is StoryCatalogue, is StoryStage, is BookMall, is BookDetail, is BookGroupDetail,
+    is MyReadBooks, is Search -> true
 }
 
 @Composable
@@ -103,6 +111,64 @@ fun ReaderRoot(startHash: String?) {
             val route = entry.toRoute<StoryCatalogue>()
             StoryCatalogueScreen(
                 bookId = route.bookId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<BookMall> { entry ->
+            val route = entry.toRoute<BookMall>()
+            BookMallScreen(
+                initialTag = route.tags ?: route.activeCategory ?: "",
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<BookDetail> { entry ->
+            val route = entry.toRoute<BookDetail>()
+            BookDetailScreen(
+                bookId = route.bookId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<BookGroupDetail> { entry ->
+            val route = entry.toRoute<BookGroupDetail>()
+            BookGroupDetailScreen(
+                packageId = route.packageId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<DailyArticle> {
+            DailyArticleScreen(
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<MyFile> {
+            MyFileScreen(onBack = { handleBack(navController) })
+        }
+        composable<MyNotes> {
+            MyNotesScreen(
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<MyReadBooks> { entry ->
+            val route = entry.toRoute<MyReadBooks>()
+            MyReadBooksScreen(
+                initialShowTab = route.showTab,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<Setting> {
+            SettingScreen(onBack = { handleBack(navController) })
+        }
+        composable<Search> { entry ->
+            val route = entry.toRoute<Search>()
+            SearchScreen(
+                initialKeyword = route.keyword,
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
             )

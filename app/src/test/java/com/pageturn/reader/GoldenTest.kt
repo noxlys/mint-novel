@@ -1,14 +1,23 @@
 package com.pageturn.reader
 
 import com.pageturn.reader.core.network.ApiJson
+import com.pageturn.reader.data.BookApi
 import com.pageturn.reader.data.HomeApi
 import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.ShelfApi
 import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.UserApi
 import com.pageturn.reader.data.WordsApi
+import com.pageturn.reader.data.model.ArticleBrief
 import com.pageturn.reader.data.model.ArticleDetail
 import com.pageturn.reader.data.model.BookBrief
+import com.pageturn.reader.data.model.BookDetail
+import com.pageturn.reader.data.model.BookPackageBrief
+import com.pageturn.reader.data.model.GradeItem
+import com.pageturn.reader.data.model.MyDoneArticlesResult
+import com.pageturn.reader.data.model.SettingItem
+import com.pageturn.reader.data.model.TagItem
+import com.pageturn.reader.data.model.UserStatData
 import com.pageturn.reader.data.model.CollectWordsStatistics
 import com.pageturn.reader.data.model.KnowledgeCard
 import com.pageturn.reader.data.model.NoteItem
@@ -216,5 +225,85 @@ class GoldenTest {
         val api = StoryApi(TestFixtures.apiClient("interactive_story__summary__article_id-3001.json"))
         val actual = api.getStorySummary(3001, 2)
         assertGolden("story_summary", ApiJson.encodeToJsonElement(StorySummary.serializer(), actual))
+    }
+
+    @Test
+    fun getBooks() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_books.json"))
+        val actual = api.getBooks()
+        assertGolden("get_books", ApiJson.encodeToJsonElement(PageResult.serializer(BookBrief.serializer()), actual))
+    }
+
+    @Test
+    fun getBookDetail() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_book_info__book_id-101.json"))
+        val actual = api.getBookDetail(101)!!
+        assertGolden("get_book_detail", ApiJson.encodeToJsonElement(BookDetail.serializer(), actual))
+    }
+
+    @Test
+    fun getBookPackagesAndPackageInfo() = runBlocking {
+        val listApi = BookApi(TestFixtures.apiClient("get_book_packages.json"))
+        assertGolden("get_book_packages", ApiJson.encodeToJsonElement(ListSerializer(BookPackageBrief.serializer()), listApi.getBookPackages()))
+        val infoApi = BookApi(TestFixtures.apiClient("get_book_package_info__package_id-1.json"))
+        val info = infoApi.getBookPackageInfo(1)!!
+        assertGolden("get_book_package_info", ApiJson.encodeToJsonElement(BookPackageBrief.serializer(), info))
+    }
+
+    @Test
+    fun getTagsAndGrades() = runBlocking {
+        val tagsApi = BookApi(TestFixtures.apiClient("get_tags.json"))
+        assertGolden("get_tags", ApiJson.encodeToJsonElement(ListSerializer(TagItem.serializer()), tagsApi.getTags()))
+        val gradesApi = BookApi(TestFixtures.apiClient("get_grades.json"))
+        assertGolden("get_grades", ApiJson.encodeToJsonElement(ListSerializer(GradeItem.serializer()), gradesApi.getGrades()))
+    }
+
+    @Test
+    fun getAllArticles() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_all_articles.json"))
+        val actual = api.getAllArticles()
+        assertGolden("get_all_articles", ApiJson.encodeToJsonElement(PageResult.serializer(ArticleBrief.serializer()), actual))
+    }
+
+    @Test
+    fun getDailyList() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_daily_list.json"))
+        val actual = api.getDailyList()
+        assertGolden("get_daily_list", ApiJson.encodeToJsonElement(PageResult.serializer(ArticleBrief.serializer()), actual))
+    }
+
+    @Test
+    fun getMyReadBooks() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_my_read_books.json"))
+        val actual = api.getMyReadBooks()
+        assertGolden("get_my_read_books", ApiJson.encodeToJsonElement(PageResult.serializer(BookBrief.serializer()), actual))
+    }
+
+    @Test
+    fun getMyDoneArticles() = runBlocking {
+        val api = BookApi(TestFixtures.apiClient("get_my_done_articles.json"))
+        val actual = api.getMyDoneArticles()
+        assertGolden("get_my_done_articles", ApiJson.encodeToJsonElement(MyDoneArticlesResult.serializer(), actual))
+    }
+
+    @Test
+    fun getMyNotes() = runBlocking {
+        val api = ReaderApi(TestFixtures.apiClient("get_my_notes.json"))
+        val actual = api.getMyNotes()
+        assertGolden("get_my_notes", ApiJson.encodeToJsonElement(ListSerializer(NoteItem.serializer()), actual))
+    }
+
+    @Test
+    fun getSettings() = runBlocking {
+        val api = UserApi(TestFixtures.apiClient("get_settings.json"))
+        val actual = api.getSettings()
+        assertGolden("get_settings", ApiJson.encodeToJsonElement(ListSerializer(SettingItem.serializer()), actual))
+    }
+
+    @Test
+    fun getUserStatData() = runBlocking {
+        val api = UserApi(TestFixtures.apiClient("user_stat_data.json"))
+        val actual = api.getUserStatData()
+        assertGolden("user_stat_data", ApiJson.encodeToJsonElement(UserStatData.serializer(), actual))
     }
 }

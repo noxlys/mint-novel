@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getUserInfo } from '../src/api/user'
+import {
+  getSettings,
+  getUserInfo,
+  getUserStatData,
+} from '../src/api/user'
 import {
   getBookFriendRecommend,
   getDailyFreeBook,
@@ -27,9 +31,22 @@ import {
 import {
   getArticleData,
   getKnowledgeCards,
+  getMyNotes,
   getNotes,
   queryWordDict,
 } from '../src/api/reader'
+import {
+  getAllArticles,
+  getBookDetail,
+  getBookPackageInfo,
+  getBookPackages,
+  getBooks,
+  getDailyList,
+  getGrades,
+  getMyDoneArticles,
+  getMyReadBooks,
+  getTags,
+} from '../src/api/book'
 import { getCollectWordsStatistics, getStarWords } from '../src/api/words'
 
 /**
@@ -123,6 +140,23 @@ const CASES: GoldenCase[] = [
     fixture: 'interactive_story__summary__article_id-3001.json',
     run: () => getStorySummary(3001, 2),
   },
+  { name: 'get_books', fixture: 'get_books.json', run: () => getBooks({ page_size: 100 }) },
+  { name: 'get_book_detail', fixture: 'get_book_info__book_id-101.json', run: () => getBookDetail(101) },
+  { name: 'get_book_packages', fixture: 'get_book_packages.json', run: () => getBookPackages() },
+  {
+    name: 'get_book_package_info',
+    fixture: 'get_book_package_info__package_id-1.json',
+    run: () => getBookPackageInfo(1),
+  },
+  { name: 'get_tags', fixture: 'get_tags.json', run: () => getTags() },
+  { name: 'get_grades', fixture: 'get_grades.json', run: () => getGrades() },
+  { name: 'get_all_articles', fixture: 'get_all_articles.json', run: () => getAllArticles() },
+  { name: 'get_daily_list', fixture: 'get_daily_list.json', run: () => getDailyList() },
+  { name: 'get_my_read_books', fixture: 'get_my_read_books.json', run: () => getMyReadBooks() },
+  { name: 'get_my_done_articles', fixture: 'get_my_done_articles.json', run: () => getMyDoneArticles() },
+  { name: 'get_my_notes', fixture: 'get_my_notes.json', run: () => getMyNotes() },
+  { name: 'get_settings', fixture: 'get_settings.json', run: () => getSettings() },
+  { name: 'user_stat_data', fixture: 'user_stat_data.json', run: () => getUserStatData() },
 ]
 
 export function normalizeGolden(value: unknown): unknown {

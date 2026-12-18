@@ -14,6 +14,7 @@ import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.prefs.AppPrefs
 import com.pageturn.reader.core.prefs.ReaderSettingsStore
 import com.pageturn.reader.core.query.QueryCache
+import com.pageturn.reader.data.BookApi
 import com.pageturn.reader.data.HomeApi
 import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.ShelfApi
@@ -41,6 +42,7 @@ class AppGraph(context: Context) {
 
     val userApi = UserApi(apiClient)
     val homeApi = HomeApi(apiClient)
+    val bookApi = BookApi(apiClient)
     val shelfApi = ShelfApi(apiClient)
     val storyApi = StoryApi(apiClient)
     val readerApi = ReaderApi(apiClient)

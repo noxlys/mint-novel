@@ -8,7 +8,7 @@
 | 预测性返回 | 只在 `MainActivity` 的 manifest 中开启 `android:enableOnBackInvokedCallback="true"`，`ReaderActivity` 保持旧返回逻辑 |
 | WebView 外壳与 `web-v2` | **保留作为兜底 / 对照**；`ReaderActivity` 仍导出，可用 `adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web` 打开网页版 |
 | targetSdk | **保持 35**。未升 36：Android 16 下 targetSdk 36 会让预测性返回默认开启并强制边到边，影响保留下来的 WebView 外壳（`onBackPressed()` 与 `windowOptOutEdgeToEdgeEnforcement`）。等确认退役外壳或改造完外壳后再评估升级 |
-| 包体 | 开启 R8（`minifyEnabled` + `shrinkResources`），release 包 **2,410,952 字节（约 2.3 MiB / 2.41 MB，≤ 5 MB）** |
+| 包体 | 开启 R8（`minifyEnabled` + `shrinkResources`），release 包 **2,427,336 字节（约 2.3 MiB / 2.43 MB，≤ 5 MB）** |
 | 应用内更新 | 原生 `UpdateManager` + Compose 弹窗：前台每 30 秒检查 `/api/app/version`；发现新版本弹窗 → 下载进度 → 校验大小 → 调起 `ApkProvider` 安装；未授权未知来源时跳转系统设置并在返回后自动续装 |
 
 ## 性能对比
@@ -41,6 +41,19 @@
    - 设置页云端加载/错误态补 12dp 水平外边距；移除设置开关与书单「收藏书单」额外 disabled alpha。
    - 路由 query 同步：搜索关键词、书城 tag、已读 showTab 读写路由 query；`RouteParser` 重复 query key 取第一个（对齐 `URLSearchParams.get`）。
 
+## 互动小说 / 目录页逐行核对补充修复（2026-12-19）
+
+- **正文面板（stage）**：`nameRibbon` 改为 `offset(y = -14dp)` 负向偏移，不再用 `padding(top = 14dp)` 顶高面板；面板与按钮阴影改用自绘 `CssShadow`（`0 12px 32px rgba(0,0,0,.35)`、`0 0 18px rgba(94,230,220,.45)`、丝带 `0 4px 12px rgba(0,0,0,.25)`），并像 CSS 一样把外阴影裁剪在 border box 之外（避免透过半透明按钮/面板背景）。stage 内容区已同时带 `statusBarsPadding` + `navigationBarsPadding`；summary 页补 `navigationBarsPadding`，避免被导航栏遮挡。
+- **返回按钮**：stage 顶部与结局页改用 `.iconButton` 样式（`rgba(8,22,31,.45)` 底、`rgba(255,255,255,.16)` 边框），不再复用目录页的浅色按钮。
+- **结局页**：`UNLOCKED` 水平居中；结局卡片改为 `fillMaxWidth` + `max-width:320`，径向渐变中心 `50% 40%` 并按 farthest-corner 计算半径。
+- **兜底背景**：径向光晕按 CSS farthest-corner 的 32% 衰减，不再用 `0.6 × width`。
+- **Summary 查词头部**：用支持基线对齐的 `BaselineFlowRow` 实现 `flex-wrap + align-items: baseline`，间距 8px；exam 标签通过自定义 `BaselineTag` 传播基线；`wordMeans` 为空时仍保留 `margin-top: 6px` 容器；标题右侧 spacer 改 38dp。
+- **版本/初始页竞态**：`StoryStageViewModel` 新增 `VersionInfo` / `PathInfo`，等 versions 解析完成后按 `activeVersionId` 对应 path 重算初始页；未确定版本前不锁定 `currentPageId`、不发送 `record_node`，并对外暴露 `initializing` 驱动骨架屏。用户翻页后（`manualNavigation`）不再被初始页重算覆盖。
+- **`record_node` 重查语义**：`QueryCache` 内部增加 revision（每次请求完成递增），`observe` 在数据相等时也会再次发射；stage 以 `StoryArticle` 引用身份 + pageId + versionId 去重，对齐 React effect 依赖 `article` 对象身份的语义。
+- **目录页**：`card` 顶部 10dp 内边距（此前已补）、卡片阴影改为 `drawBehind` 自绘暖色零偏移光晕 + 向下投影两层（`CssShadow`）；`completedStamp` 改为相对 `chapterInfo` padding box 定位（bottom 8px，不再叠加 22dp 底内边距），文字色 `rgba(0,150,142,.85)`；恢复 `book_capacities` / `book_tasks` 查询（`SharingStarted.Eagerly`），随 `invalidate(['story'])` 一起失效重拉。
+- **返回兜底**：`handleBack` 支持按页面指定兜底目标；目录页 / stage / 结局页兜底改为 `HomeStory`，深链进入互动小说页面时移除起始 `Recommend`（等价 React 无历史记录时 replace 到 `/free-read/interactive-fiction`），已实测深链进入 stage/catalogue/ending 后返回均落到「互动小说」tab。
+- 未改动：`JsonExt` 的 `jsNumber/jsString` 边缘语义（低优先级，暂未需要）。
+
 ## 17 路由视觉对照（release 包 vs web 模式）
 
 **方法**：同一份 release APK 安装到 `Pixel_API_36`（1080×2400），`MainActivity --es start_hash` 跑原生、`ReaderActivity --es ui web` 跑同一 APK 内置的 React v2；同一本地后端（`http://10.0.2.2:8787`）与同一路由逐页截图，裁掉顶部 66px 状态栏后，统计 RGB 任一通道差值 > 30 的像素占比。
@@ -70,9 +83,9 @@
 
 ## 测试与验收
 
-- `./gradlew lintDebug testDebugUnitTest` 通过：**69 个单元测试**（Golden 契约 31、StoryEngine 7、K2 8、K3 6、K4 6、Core 11，0 失败）。
+- `./gradlew lintDebug testDebugUnitTest` 通过：**70 个单元测试**（Golden 契约 31、StoryEngine 7、K2 8、K3 6、K4 6、Core 12，0 失败）。
 - `cd ui && npm test` 通过：**56 个测试**（5 个测试文件，0 失败）。
-- `./gradlew assembleRelease` 通过，release APK **2,410,952 字节**（≤ 5 MB），已重新安装到模拟器并按上表完成 17 路由截图对照。
+- `./gradlew assembleRelease` 通过，release APK **2,427,336 字节**（≤ 5 MB），已重新安装到模拟器并按上表完成 17 路由截图对照；补充核对结局页、summary 页（web/native 同流程截图差分别为 1.8% / 2.7%）。
 - 实机（模拟器）回归补充验证：
   - 非法文章 id 显示 NavBar + 空态；非法书籍/书单 id 显示空态。
   - 「我的」在用户接口加载中/失败时仍显示功能入口。

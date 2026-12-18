@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoryCatalogueViewModel(
@@ -68,7 +69,10 @@ class StoryCatalogueViewModel(
     }
 
     private val versionIdFlow: Flow<Long> = versionsState
-        .map { (it as? QueryState.Success)?.data?.activeVersionId ?: 1L }
+        .map { state ->
+            val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
+            data?.activeVersionId ?: 1L
+        }
         .distinctUntilChanged()
 
     val pathState: StateFlow<QueryState<StoryPathDetail>> =
@@ -107,6 +111,32 @@ class StoryCatalogueViewModel(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+
+    // 与 React 的 useStoryCataloguePage 一致：即使页面不展示数据，也发起并保持这两个查询，
+    // 让 switchVersion 的 invalidate(['story']) 能一并失效/重拉。
+    val capacitiesState: StateFlow<QueryState<List<JsonElement>>> = versionIdFlow
+        .flatMapLatest { versionId ->
+            if (bookId > 0) {
+                cache.observe(listOf("story", "capacities", bookId, versionId)) {
+                    storyApi.getStoryCapacities(bookId, versionId)
+                }
+            } else {
+                flowOf<QueryState<List<JsonElement>>>(QueryState.Loading)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QueryState.Loading)
+
+    val tasksState: StateFlow<QueryState<List<JsonElement>>> = versionIdFlow
+        .flatMapLatest { versionId ->
+            if (bookId > 0) {
+                cache.observe(listOf("story", "tasks", bookId, versionId)) {
+                    storyApi.getStoryTasks(bookId, versionId)
+                }
+            } else {
+                flowOf<QueryState<List<JsonElement>>>(QueryState.Loading)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, QueryState.Loading)
 
     private val _showVersions = MutableStateFlow(false)
     val showVersions: StateFlow<Boolean> = _showVersions.asStateFlow()

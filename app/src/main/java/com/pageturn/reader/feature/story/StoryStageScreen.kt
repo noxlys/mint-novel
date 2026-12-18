@@ -5,8 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -45,7 +44,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -58,6 +60,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +87,8 @@ import com.pageturn.reader.designsystem.components.Empty
 import com.pageturn.reader.designsystem.components.ErrorView
 import com.pageturn.reader.designsystem.components.Skeleton
 import com.pageturn.reader.designsystem.components.ToastOverlay
+import com.pageturn.reader.designsystem.cssCircleShadow
+import com.pageturn.reader.designsystem.cssShadow
 import com.pageturn.reader.designsystem.noRippleClickable
 
 private val StageBg = Color(0xFF0C1A24)
@@ -103,9 +110,9 @@ fun StoryStageScreen(
         StoryStageViewModel(graph, articleId, bookIdParam, pageIdParam)
     }
     val articleState by vm.articleState.collectAsStateWithLifecycle()
-    val pathState by vm.pathState.collectAsStateWithLifecycle()
     val runState by vm.runState.collectAsStateWithLifecycle()
     val engineState by vm.engineState.collectAsStateWithLifecycle()
+    val initializing by vm.initializing.collectAsStateWithLifecycle()
     val summaryState by vm.summaryState.collectAsStateWithLifecycle()
     val replayPending by vm.replayPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
@@ -124,7 +131,6 @@ fun StoryStageScreen(
     }
 
     val article = (articleState as? QueryState.Success)?.data
-    val initializing = article != null && pathState is QueryState.Loading && engineState.currentPageId == null
 
     when {
         articleState is QueryState.Loading || initializing -> {
@@ -213,11 +219,17 @@ fun StoryStageScreen(
                                 1f to Color(0xFF07121A),
                             ),
                         )
+                        // CSS radial-gradient(circle at 50% 30%, rgba(255,226,150,.28), transparent 32%)
+                        // 默认渐变尺寸为 farthest-corner，透明色停在 32% 处。
+                        val center = Offset(size.width * 0.5f, size.height * 0.3f)
+                        val farthestX = maxOf(center.x, size.width - center.x)
+                        val farthestY = maxOf(center.y, size.height - center.y)
+                        val farthestCorner = kotlin.math.sqrt(farthestX * farthestX + farthestY * farthestY)
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(Color(0x47FFE296), Color.Transparent),
-                                center = Offset(size.width * 0.5f, size.height * 0.3f),
-                                radius = size.width * 0.6f,
+                                center = center,
+                                radius = farthestCorner * 0.32f,
                             ),
                         )
                     },
@@ -320,12 +332,7 @@ fun StoryStageScreen(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .shadow(
-                                elevation = 14.dp,
-                                shape = CircleShape,
-                                ambientColor = Color(0x735EE6DC),
-                                spotColor = Color(0x735EE6DC),
-                            )
+                            .cssCircleShadow(color = Color(0x735EE6DC), blurRadius = 18.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.14f))
                             .noRippleClickable(onClick = vm::advance),
@@ -353,7 +360,7 @@ private fun StageTopBar(chapterName: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        CircleIconButton(onClick = onBack, contentDescription = "返回") {
+        StageIconButton(onClick = onBack, contentDescription = "返回") {
             Icon(
                 painter = painterResource(R.drawable.ic_back),
                 contentDescription = null,
@@ -376,6 +383,25 @@ private fun StageTopBar(chapterName: String, onBack: () -> Unit) {
 private enum class RibbonKind { Dialogue, Narration, Choice }
 
 @Composable
+private fun StageIconButton(
+    onClick: () -> Unit,
+    contentDescription: String?,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF08161F).copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .noRippleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun StagePanel(
     ribbonText: String,
     ribbonKind: RibbonKind,
@@ -385,8 +411,13 @@ private fun StagePanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 14.dp)
-                .shadow(elevation = 14.dp, shape = RoundedCornerShape(4.dp), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
+                // CSS: box-shadow: 0 12px 32px rgba(0,0,0,.35)
+                .cssShadow(
+                    color = Color.Black.copy(alpha = 0.35f),
+                    blurRadius = 32.dp,
+                    offsetY = 12.dp,
+                    cornerRadius = 4.dp,
+                )
                 .clip(RoundedCornerShape(4.dp))
                 .background(
                     Brush.verticalGradient(
@@ -407,7 +438,14 @@ private fun StagePanel(
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+                // CSS .nameRibbon 绝对定位 top:-14px，不占用面板布局高度
+                .offset(y = (-14).dp)
+                .cssShadow(
+                    color = Color.Black.copy(alpha = 0.25f),
+                    blurRadius = 12.dp,
+                    offsetY = 4.dp,
+                    cornerRadius = 14.dp,
+                )
                 .clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
                 .background(Brush.horizontalGradient(ribbonColors))
                 .padding(start = 18.dp, end = 22.dp, top = 6.dp, bottom = 6.dp),
@@ -606,7 +644,7 @@ private fun EndingPage(
                 modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleIconButton(onClick = onBack, contentDescription = "返回") {
+                StageIconButton(onClick = onBack, contentDescription = "返回") {
                     Icon(
                         painter = painterResource(R.drawable.ic_back),
                         contentDescription = null,
@@ -623,7 +661,11 @@ private fun EndingPage(
                     letterSpacing = 8.sp,
                     fontFamily = FontFamily.Serif,
                     maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = 88.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(top = 88.dp),
                 )
                 Column(
                     modifier = Modifier
@@ -681,13 +723,22 @@ private fun EndingPage(
                     Box(
                         modifier = Modifier
                             .widthIn(max = 320.dp)
+                            .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(Color(0x59786E56), Color(0x2E28241C)),
-                                    radius = 400f,
-                                ),
-                            )
+                            .drawBehind {
+                                // CSS: radial-gradient(circle at 50% 40%, rgba(120,110,86,.35), rgba(40,36,28,.18))
+                                val center = Offset(size.width * 0.5f, size.height * 0.4f)
+                                val farthestX = maxOf(center.x, size.width - center.x)
+                                val farthestY = maxOf(center.y, size.height - center.y)
+                                val farthestCorner = kotlin.math.sqrt(farthestX * farthestX + farthestY * farthestY)
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(Color(0x59786E56), Color(0x2E28241C)),
+                                        center = center,
+                                        radius = farthestCorner,
+                                    ),
+                                )
+                            }
                             .padding(horizontal = 18.dp, vertical = 24.dp),
                     ) {
                         Text(
@@ -757,7 +808,91 @@ private fun EndingPage(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** 对应 CSS flex-wrap + align-items: baseline 的换行容器（FlowRow 不支持基线对齐）。 */
+@Composable
+private fun BaselineFlowRow(
+    modifier: Modifier = Modifier,
+    horizontalGap: Dp = 8.dp,
+    verticalGap: Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val hGap = horizontalGap.roundToPx()
+        val vGap = verticalGap.roundToPx()
+        val maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        class Item(val placeable: androidx.compose.ui.layout.Placeable, val ascent: Int, val descent: Int)
+        val items = measurables.map { measurable ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val baseline = placeable[FirstBaseline]
+            if (baseline != AlignmentLine.Unspecified) {
+                Item(placeable, baseline, placeable.height - baseline)
+            } else {
+                Item(placeable, placeable.height, 0)
+            }
+        }
+        val lines = mutableListOf<MutableList<Item>>()
+        var currentWidth = 0
+        items.forEach { item ->
+            val width = item.placeable.width
+            if (lines.isEmpty() || (currentWidth > 0 && currentWidth + hGap + width > maxWidth)) {
+                lines.add(mutableListOf(item))
+                currentWidth = width
+            } else {
+                lines.last().add(item)
+                currentWidth += hGap + width
+            }
+        }
+        val lineMetrics = lines.map { line ->
+            val ascent = line.maxOf { it.ascent }
+            val descent = line.maxOf { it.descent }
+            ascent to descent
+        }
+        val contentWidth = lines.maxOfOrNull { line ->
+            line.sumOf { it.placeable.width } + hGap * (line.size - 1)
+        } ?: 0
+        val contentHeight = lineMetrics.sumOf { (a, d) -> a + d } + vGap * (lines.size - 1).coerceAtLeast(0)
+        layout(constraints.constrainWidth(contentWidth), constraints.constrainHeight(contentHeight)) {
+            var y = 0
+            lines.forEachIndexed { index, line ->
+                val ascent = lineMetrics[index].first
+                val lineHeight = lineMetrics[index].first + lineMetrics[index].second
+                var x = 0
+                line.forEach { item ->
+                    item.placeable.placeRelative(x, y + ascent - item.ascent)
+                    x += item.placeable.width + hGap
+                }
+                y += lineHeight + vGap
+            }
+        }
+    }
+}
+
+/** exam 标签：自身带 padding，同时把子文本的基线向上平移 padding，让父级按基线对齐。 */
+@Composable
+private fun BaselineTag(text: String) {
+    Layout(
+        content = {
+            Text(text = text, color = Tokens.Primary, fontSize = 11.sp)
+        },
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Tokens.PrimarySoft),
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val padH = 6.dp.roundToPx()
+        val padV = 1.dp.roundToPx()
+        val baseline = placeable[FirstBaseline]
+        val lines: Map<AlignmentLine, Int> = if (baseline != AlignmentLine.Unspecified) {
+            mapOf<AlignmentLine, Int>(FirstBaseline to baseline + padV)
+        } else {
+            emptyMap()
+        }
+        layout(placeable.width + padH * 2, placeable.height + padV * 2, lines) {
+            placeable.placeRelative(padH, padV)
+        }
+    }
+}
+
 @Composable
 private fun SummaryPage(
     article: StoryArticle,
@@ -772,7 +907,7 @@ private fun SummaryPage(
 ) {
     SystemBarAppearance()
     Box(modifier = modifier.fillMaxSize().background(Color(0xFFF7F8FA))) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
             Column(modifier = Modifier.fillMaxWidth().background(Color.White).statusBarsPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -796,7 +931,7 @@ private fun SummaryPage(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(modifier = Modifier.width(36.dp))
+                    Spacer(modifier = Modifier.width(38.dp))
                 }
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
             }
@@ -865,9 +1000,11 @@ private fun SummaryPage(
                                                 .background(Color.White)
                                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                                         ) {
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            // CSS .wordHead: display:flex; align-items:baseline; flex-wrap:wrap; gap:8px
+                                            BaselineFlowRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalGap = 8.dp,
+                                                verticalGap = 8.dp,
                                             ) {
                                                 Text(
                                                     text = word.word,
@@ -883,22 +1020,16 @@ private fun SummaryPage(
                                                     )
                                                 }
                                                 word.exams.forEach { exam ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(4.dp))
-                                                            .background(Tokens.PrimarySoft)
-                                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                                    ) {
-                                                        Text(text = exam, color = Tokens.Primary, fontSize = 11.sp)
-                                                    }
+                                                    BaselineTag(text = exam)
                                                 }
                                             }
                                             val means = word.means
                                                 .map { "${it.type}${it.mean}" }
                                                 .filter { it.isNotEmpty() }
                                                 .joinToString("；")
+                                            // CSS .wordMeans 即使为空也保留 margin-top:6px 的容器
+                                            Spacer(modifier = Modifier.height(6.dp))
                                             if (means.isNotEmpty()) {
-                                                Spacer(modifier = Modifier.height(6.dp))
                                                 Text(
                                                     text = means,
                                                     color = Tokens.TextSecondary,

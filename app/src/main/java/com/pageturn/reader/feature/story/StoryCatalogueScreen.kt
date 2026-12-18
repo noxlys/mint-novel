@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +61,7 @@ import com.pageturn.reader.designsystem.components.ErrorView
 import com.pageturn.reader.designsystem.components.ReaderBottomSheet
 import com.pageturn.reader.designsystem.components.Skeleton
 import com.pageturn.reader.designsystem.components.ToastOverlay
+import com.pageturn.reader.designsystem.cssShadow
 import com.pageturn.reader.designsystem.noRippleClickable
 
 private val CatalogueBg = Color(0xFF15181C)
@@ -300,17 +300,17 @@ private fun CatalogueBody(
             Column(
                 modifier = Modifier
                     .width(268.dp)
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = RoundedCornerShape(18.dp),
-                        ambientColor = Color(0xFFFFF5D2).copy(alpha = 0.28f),
-                        spotColor = Color(0xFFFFF5D2).copy(alpha = 0.28f),
+                    // CSS box-shadow 两层：0 12px 28px rgba(0,0,0,.45) + 0 0 28px rgba(255,245,210,.28)
+                    .cssShadow(
+                        color = Color.Black.copy(alpha = 0.45f),
+                        blurRadius = 28.dp,
+                        offsetY = 12.dp,
+                        cornerRadius = 18.dp,
                     )
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(18.dp),
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.45f),
+                    .cssShadow(
+                        color = Color(0xFFFFF5D2).copy(alpha = 0.28f),
+                        blurRadius = 28.dp,
+                        cornerRadius = 18.dp,
                     )
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xFFF7F2E4), Color(0xFFEFE7D2)))),
@@ -342,9 +342,11 @@ private fun CatalogueBody(
                             )
                         }
                     }
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 22.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Column(
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 22.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -362,6 +364,7 @@ private fun CatalogueBody(
                             )
                         }
                         if (completed) {
+                            // CSS absolute bottom:8px 相对 chapterInfo 的 padding box（包含 22px 下内边距）
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
@@ -372,7 +375,7 @@ private fun CatalogueBody(
                             ) {
                                 Text(
                                     text = "已完成",
-                                    color = Color(0xFF00968E),
+                                    color = Color(0xFF00968E).copy(alpha = 0.85f),
                                     fontSize = 11.sp,
                                 )
                             }

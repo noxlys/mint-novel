@@ -233,6 +233,25 @@ class CoreTest {
     }
 
     @Test
+    fun queryCacheEmitsEqualDataAgainOnRefetch() = runTest {
+        val cache = QueryCache(this, staleTimeMs = 60_000L, retryCount = 0)
+        val hits = mutableListOf<Int>()
+        var calls = 0
+        val job = launch {
+            cache.observe(listOf("same")) { calls++; listOf("a") }
+                .collect { if (it is QueryState.Success) hits += calls }
+        }
+        advanceUntilIdle()
+        assertEquals(1, hits.size)
+
+        cache.invalidate(listOf("same"))
+        advanceUntilIdle()
+        assertEquals("refetch 返回相等数据时也应再次发射 Success", 2, hits.size)
+        assertEquals(2, calls)
+        job.cancel()
+    }
+
+    @Test
     fun queryCacheRetriesOnceThenErrors() = runTest {
         var calls = 0
         val cache = QueryCache(this, retryCount = 1, retryDelayMs = 1)

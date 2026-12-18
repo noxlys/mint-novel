@@ -23,12 +23,19 @@ class QueryCache(
     private val retryCount: Int = 1,
     private val retryDelayMs: Long = 80L,
 ) {
+    /** 每次请求完成都递增 revision，使结构相同的 Success 也能被直接收集者观察到（对齐 React Query 的 refetch 语义）。 */
+    private data class Versioned(
+        val state: QueryState<Any?>,
+        val revision: Long,
+    )
+
     private class Entry(
         val key: List<Any?>,
         val fetcher: suspend () -> Any?,
-        val state: MutableStateFlow<QueryState<Any?>>,
+        val state: MutableStateFlow<Versioned>,
         val staleTimeMs: Long,
     ) {
+        var revision: Long = 0L
         var lastFetchedAt: Long = 0L
         var lastData: Any? = null
         var hasData: Boolean = false
@@ -50,20 +57,20 @@ class QueryCache(
                 Entry(
                     key = key,
                     fetcher = { fetcher() as Any? },
-                    state = MutableStateFlow<QueryState<Any?>>(QueryState.Loading),
+                    state = MutableStateFlow(Versioned(QueryState.Loading, 0L)),
                     staleTimeMs = staleTimeMs ?: this@QueryCache.staleTimeMs,
                 )
             }
         }
         synchronized(lock) { entry.subscribers++ }
         val stale = entry.lastFetchedAt == 0L || System.currentTimeMillis() - entry.lastFetchedAt > entry.staleTimeMs
-        if (stale || entry.state.value is QueryState.Error) {
+        if (stale || entry.state.value.state is QueryState.Error<*>) {
             trigger(entry, force = false)
         }
         try {
-            entry.state.collect { state ->
+            entry.state.collect { versioned ->
                 @Suppress("UNCHECKED_CAST")
-                emit(state as QueryState<T>)
+                emit(versioned.state as QueryState<T>)
             }
         } finally {
             synchronized(lock) { entry.subscribers-- }
@@ -82,7 +89,8 @@ class QueryCache(
                         entry.lastFetchedAt = System.currentTimeMillis()
                         entry.lastData = result
                         entry.hasData = true
-                        entry.state.value = QueryState.Success(result)
+                        entry.revision += 1
+                        entry.state.value = Versioned(QueryState.Success(result), entry.revision)
                         return@launch
                     } catch (e: CancellationException) {
                         throw e
@@ -92,9 +100,13 @@ class QueryCache(
                             delay(retryDelayMs)
                             continue
                         }
-                        entry.state.value = QueryState.Error(
-                            message = e.message ?: "加载失败，请稍后重试",
-                            data = if (entry.hasData) entry.lastData else null,
+                        entry.revision += 1
+                        entry.state.value = Versioned(
+                            QueryState.Error(
+                                message = e.message ?: "加载失败，请稍后重试",
+                                data = if (entry.hasData) entry.lastData else null,
+                            ),
+                            entry.revision,
                         )
                         return@launch
                     }

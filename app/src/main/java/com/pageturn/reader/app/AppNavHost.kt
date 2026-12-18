@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -56,7 +57,14 @@ fun ReaderRoot(startHash: String?) {
             deepLinkHandled = true
             if (startRoute != null && startRoute !is Recommend) {
                 if (isRouteImplemented(startRoute)) {
-                    navController.navigate(startRoute)
+                    if (startRoute is StoryStage || startRoute is StoryCatalogue) {
+                        // React 深链进入互动小说页面时没有历史记录，返回兜底是 HomeStory 而不是推荐页
+                        navController.navigate(startRoute) {
+                            popUpTo<Recommend> { inclusive = true }
+                        }
+                    } else {
+                        navController.navigate(startRoute)
+                    }
                 } else {
                     graph.openWeb(context, RouteParser.toPath(startRoute))
                 }
@@ -111,7 +119,7 @@ fun ReaderRoot(startHash: String?) {
             val route = entry.toRoute<StoryCatalogue>()
             StoryCatalogueScreen(
                 bookId = route.bookId,
-                onBack = { handleBack(navController) },
+                onBack = { handleBack(navController, fallback = HomeStory) },
                 onNavigate = { navigate(it) },
             )
         }
@@ -194,7 +202,7 @@ fun ReaderRoot(startHash: String?) {
                 articleId = route.articleId,
                 bookIdParam = route.bookId,
                 pageIdParam = route.pageId,
-                onBack = { handleBack(navController) },
+                onBack = { handleBack(navController, fallback = HomeStory) },
                 onNavigate = { navigate(it) },
                 onGoCatalogue = { bookId ->
                     navController.navigate(StoryCatalogue(bookId)) {
@@ -225,9 +233,17 @@ private fun replaceRoute(route: AppRoute, navController: NavHostController, grap
     }
 }
 
-private fun handleBack(navController: NavHostController) {
+private fun handleBack(navController: NavHostController, fallback: AppRoute = Recommend) {
+    val previous = navController.previousBackStackEntry?.destination
+    if (fallback == HomeStory && previous?.hasRoute<Recommend>() == true) {
+        // 深链直接进入互动小说页面时，栈里只有起始页 Recommend，按 React 语义替换为 HomeStory
+        navController.navigate(HomeStory) {
+            popUpTo<Recommend> { inclusive = true }
+        }
+        return
+    }
     if (!navController.popBackStack()) {
-        navController.navigate(Recommend) {
+        navController.navigate(fallback) {
             popUpTo<Recommend> { inclusive = true }
         }
     }

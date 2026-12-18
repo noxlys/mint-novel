@@ -28,25 +28,25 @@ npm test            # vitest
 npm run fixtures    # 从本地后端录制接口返回（src/api/__fixtures__/）
 ```
 
-## 外壳切换（debug / release）
+## 外壳切换
 
 外壳通过 `ui` intent 参数选择入口，并持久化到 SharedPreferences。**默认走旧版**，只有显式传 `ui v2` 才启用新版：
 
 ```sh
 # 新版（显式开启）
-adb shell am start -S -n com.mintnovel.app/.MainActivity --es ui v2 --es start_hash /my-reading
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui v2 --es start_hash /my-reading
 # 切回旧版（默认）
-adb shell am start -S -n com.mintnovel.app/.MainActivity --es ui legacy --es start_hash /my-reading
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui legacy --es start_hash /my-reading
 # 指定后端（模拟器访问宿主机）
-adb shell am start -S -n com.mintnovel.app/.MainActivity --es ui v2 --es api_base http://10.0.2.2:8787
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui v2 --es api_base http://10.0.2.2:8787
 ```
 
-v2 入口：`https://appassets.androidplatform.net/web-v2/index.html`，只注入 `__MINT_API_BASE__` / `__MINT_APP_VERSION__`，不带旧版的净化脚本和悬浮返回按钮；`/static/*` 由外壳代理到 `apiBase`。
+v2 入口：`https://appassets.androidplatform.net/web-v2/index.html`，只注入 `__READER_API_BASE__` / `__MINT_APP_VERSION__`，不带旧版的净化脚本和悬浮返回按钮；`/static/*` 由外壳代理到 `apiBase`。
 
 ## 约定
 
 - 路由沿用旧版 hash 路径：`/free-read/recommend`、`/free-read/interactive-fiction`、`/my-reading`、`/my` 等
-- 后端地址：`window.__MINT_API_BASE__` → `VITE_API_BASE` → 当前域名
+- 后端地址：`window.__READER_API_BASE__`（兼容 `__MINT_API_BASE__`）→ `VITE_API_BASE` → 当前域名
 - 接口封装：`src/api/client.ts`，统一前缀 `/api/ireading/new_reading/<action>`；返回 `{code, message, data}`，`data === null` 由领域层兜底
 - 页面组件只负责渲染，数据获取与业务逻辑放在 `useXxxPage.ts` 和 `src/api/`
 - 样式使用 CSS Modules + `postcss-pxtorem`（rootValue 37.5，设计稿宽 375）

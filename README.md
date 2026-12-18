@@ -1,8 +1,8 @@
-# 彗星英语（Comet English）· 开源阅读客户端
+# 纸页阅读（PageTurn Reader）· 开源阅读客户端
 
 一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置「彗星英语 / 互动小说」H5 离线界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
 
-- 应用名：彗星英语（`com.mintnovel.app`）
+- 应用名：纸页阅读（`com.pageturn.reader`）
 - Android 8.0+（minSdk 26），targetSdk 35，竖屏
 - 后端：零依赖 Node.js（需要 Node 22+，使用内置 `node:sqlite`）
 - 许可：[MIT](LICENSE)（原创代码）；H5 第三方素材说明见文末
@@ -23,15 +23,15 @@
 mint-novel/
 ├── app/                       Android 工程（Java + WebView 容器）
 │   └── src/main/
-│       ├── java/.../MainActivity.java
+│       ├── java/.../ReaderActivity.java
 │       ├── res/               图标、主题、字符串
-│       └── assets/web/        内置 H5 离线包（481 个文件）
+│       └── assets/web/        内置 H5 离线包（518 个文件）
 ├── server/                    自建后端（Node.js + SQLite）
 │   ├── server.js              全部接口实现（支持完整语料库）
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/彗星英语-1.0.0.apk     已构建 APK
+├── dist/纸页阅读-0.0.1.apk     已构建 APK
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -43,43 +43,43 @@ mint-novel/
 ```sh
 cd server
 node server.js
-# 默认监听 0.0.0.0:8787，首次启动自动创建 mint.db 并灌入示例数据
-# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./mint.db
+# 默认监听 0.0.0.0:8787，首次启动自动创建 reader.db 并灌入示例数据
+# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./reader.db
 ```
 
 导入完整语料（836 本可读书、8,575 篇章节、325 个书单、20 本互动小说）：
 
 ```sh
 cd server
-python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./mint.db
+python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./reader.db
 ```
 
 导入本地词典（ECDICT 英汉词典 + 语料上下文词汇，约 78 万词条）：
 
 ```sh
 cd server
-python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
+python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 ```
 
-重置数据：删除 `server/mint.db` 后重启。
+重置数据：删除 `server/reader.db` 后重启。
 
 当前线上后端：`http://193.112.22.24:8787`（systemd 服务 `mint-novel`，数据目录 `/opt/mint-novel`）。
 
 ### 2. 安装并运行 APK
 
-- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 1.0.12，正式签名版）。
+- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 0.0.1，正式签名版）。
 - **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
 - **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
   ```sh
-  adb install -r dist/彗星英语-1.0.0.apk
-  adb shell am start -n com.mintnovel.app/.MainActivity
+  adb install -r dist/纸页阅读-0.0.1.apk
+  adb shell am start -n com.pageturn.reader/.ReaderActivity
   ```
 
 - **临时指定其他后端**（会持久化记住）：
 
   ```sh
-  adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787
+  adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
   ```
 
 ### 3. 自行构建 APK

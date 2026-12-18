@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-70FIvuce.js";import{w as t}from"./index-CEadcGQV.js";var n=t();function r(){return n.jsx(e,{title:`书籍详情`,description:`待迁移：简介、目录、评论与加入书架。`})}export{r as default};

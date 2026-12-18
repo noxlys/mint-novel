@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-70FIvuce.js";import{w as t}from"./index-CEadcGQV.js";var n=t();function r(){return n.jsx(e,{title:`已读`,description:`待迁移：已读书籍与已完成文章。`})}export{r as default};

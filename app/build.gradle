@@ -11,15 +11,15 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace 'com.mintnovel.app'
+    namespace 'com.pageturn.reader'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.mintnovel.app'
+        applicationId 'com.pageturn.reader'
         minSdk 26
         targetSdk 35
-        versionCode 13
-        versionName '1.0.12'
+        versionCode 1
+        versionName '0.0.1'
     }
 
     signingConfigs {

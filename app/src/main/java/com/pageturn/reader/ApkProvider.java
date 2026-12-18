@@ -1,4 +1,4 @@
-package com.mintnovel.app;
+package com.pageturn.reader;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -13,7 +13,7 @@ import java.io.FileNotFoundException;
 
 public class ApkProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.mintnovel.app.apkprovider";
+    public static final String AUTHORITY = "com.pageturn.reader.apkprovider";
 
     public static Uri uriFor(File file) {
         return new Uri.Builder()

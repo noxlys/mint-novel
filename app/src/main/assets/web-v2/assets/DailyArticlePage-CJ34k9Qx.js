@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-70FIvuce.js";import{w as t}from"./index-CEadcGQV.js";var n=t();function r(){return n.jsx(e,{title:`MintDaily 往期`,description:`待迁移：往期文章列表。`})}export{r as default};

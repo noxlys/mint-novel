@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-70FIvuce.js";import{w as t}from"./index-CEadcGQV.js";var n=t();function r(){return n.jsx(e,{title:`互动小说`,description:`待迁移：对话/旁白、选项、Npc 任务与结局。`})}export{r as default};

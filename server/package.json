@@ -1,8 +1,8 @@
 {
-  "name": "mint-novel-server",
+  "name": "pageturn-reader-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Self-hosted backend for the Mint Novel H5 reading app",
+  "description": "Self-hosted backend for the PageTurn Reader H5 reading app",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

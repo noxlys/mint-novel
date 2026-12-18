@@ -15,7 +15,7 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity
-            android:name=".MainActivity"
+            android:name=".ReaderActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
             android:screenOrientation="portrait"
@@ -27,7 +27,7 @@
         </activity>
         <provider
             android:name=".ApkProvider"
-            android:authorities="com.mintnovel.app.apkprovider"
+            android:authorities="com.pageturn.reader.apkprovider"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

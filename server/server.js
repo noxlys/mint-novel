@@ -1420,13 +1420,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (pathname === '/api/app/version' || pathname === '/app/version') {
+    const meta = getApkMeta();
+    console.log(`[${now()}] ${req.method} ${pathname} -> v${meta.versionName} (${meta.versionCode})`);
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(ok(getApkMeta())));
+    res.end(JSON.stringify(ok(meta)));
     return;
   }
   if (pathname === '/apk' || pathname === '/download/apk') {
     try {
       const stat = fs.statSync(APK_PATH);
+      console.log(`[${now()}] ${req.method} ${pathname} -> apk ${stat.size}`);
       res.writeHead(200, {
         ...cors,
         'Content-Type': 'application/vnd.android.package-archive',

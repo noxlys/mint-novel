@@ -61,8 +61,16 @@ public class MainActivity extends Activity {
     private String apiBase;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private long lastUpdateCheck = 0L;
+    private long dismissedVersionCode = 0L;
     private boolean updateDialogShowing = false;
     private File pendingApk;
+    private final Runnable updateCheckRunnable = new Runnable() {
+        @Override
+        public void run() {
+            maybeCheckForUpdate();
+            mainHandler.postDelayed(this, 30000L);
+        }
+    };
 
     private void resolveApiBase() {
         String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
@@ -437,12 +445,8 @@ public class MainActivity extends Activity {
             doInstallApk(apk);
             return;
         }
-        mainHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                maybeCheckForUpdate();
-            }
-        }, 1200);
+        mainHandler.removeCallbacks(updateCheckRunnable);
+        mainHandler.postDelayed(updateCheckRunnable, 1000L);
     }
 
     private void maybeCheckForUpdate() {
@@ -450,7 +454,7 @@ public class MainActivity extends Activity {
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - lastUpdateCheck < 30L * 60L * 1000L) {
+        if (now - lastUpdateCheck < 5000L) {
             return;
         }
         lastUpdateCheck = now;
@@ -483,7 +487,7 @@ public class MainActivity extends Activity {
                     final long expectedSize = data.optLong("size", 0L);
                     PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
                     long currentCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
-                    if (remoteCode > currentCode) {
+                    if (remoteCode > currentCode && remoteCode != dismissedVersionCode) {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -521,12 +525,14 @@ public class MainActivity extends Activity {
                 .setNegativeButton("稍后", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
+                        dismissedVersionCode = remoteCode;
                         updateDialogShowing = false;
                     }
                 })
                 .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
                     @Override
                     public void onCancel(android.content.DialogInterface dialog) {
+                        dismissedVersionCode = remoteCode;
                         updateDialogShowing = false;
                     }
                 })
@@ -654,6 +660,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        mainHandler.removeCallbacks(updateCheckRunnable);
         if (webView != null) {
             webView.onPause();
         }

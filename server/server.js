@@ -55,28 +55,16 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT
   );
+  CREATE TABLE IF NOT EXISTS packages (pack_id INTEGER PRIMARY KEY, sort_order INTEGER NOT NULL, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS article_cards (article_id INTEGER NOT NULL, card_id INTEGER NOT NULL, project_id INTEGER, PRIMARY KEY(article_id, card_id));
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 
-const STORY_META = {
-  201: {
-    id: 201,
-    name: 'The Lantern Keeper',
-    name_cn: '守灯人',
-    author: '原创',
-    author_en: 'Mint Original',
-    nationality: '中国',
-    grade: 500,
-    grade_show_name: '中阶',
-    douban_score: '9.1',
-    recommend_percent: 92,
-    intro_detail: '海边灯塔的守灯人，在暴风雨之夜遇到一位寻找失落记忆的旅人。你的每一次选择，都会改变故事的走向。',
-    tags: ['悬疑', '奇幻'],
-    option_tags: ['上新'],
-    chapter_count: 1,
-  },
-};
+// Legacy demo metadata is used only when a database has no imported corpus.
+let STORY_META = {};
 
 function seedDatabase() {
+  if (db.prepare("SELECT 1 FROM meta WHERE key = 'corpus'").get()) return;
   const count = db.prepare('SELECT COUNT(*) AS n FROM books').get().n;
   if (count > 0) return;
   const { books, articles } = buildBooks();
@@ -126,12 +114,18 @@ function seedDatabase() {
   }
   // Story book + interactive article
   const story = buildStory();
+  STORY_META[201] = {
+    id: 201, name: story.article.title, name_cn: story.article.title_cn, author: story.article.author,
+    author_en: 'Mint Original', nationality: '中国', grade: 500, grade_show_name: '中阶', douban_score: '9.1',
+    recommend_percent: 92, intro_detail: '互动故事', tags: ['悬疑', '奇幻'], option_tags: ['上新'], chapter_count: 1,
+  };
   insBook.run(201, JSON.stringify(STORY_META[201]));
   insArticle.run(story.article.id, story.article.book_id, story.article.chapter, JSON.stringify(story.article));
   // Default story state
   console.log(`[seed] seeded ${books.length} books / ${articles.length} articles / 1 interactive story`);
 }
 seedDatabase();
+if (!STORY_META[201]) STORY_META[201] = getBookMeta(201) || {};
 
 function now() {
   const d = new Date();
@@ -163,6 +157,10 @@ function getBookMeta(id) {
   return row ? JSON.parse(row.data) : null;
 }
 
+function hasCorpus() {
+  return !!db.prepare("SELECT 1 FROM meta WHERE key = 'corpus'").get();
+}
+
 function getArticle(id) {
   const row = db.prepare('SELECT data FROM articles WHERE id = ?').get(Number(id));
   return row ? JSON.parse(row.data) : null;
@@ -171,82 +169,53 @@ function getArticle(id) {
 function getBookPublic(id, req) {
   const meta = getBookMeta(id);
   if (!meta) return null;
-  const chapters = db.prepare('SELECT id, chapter, data FROM articles WHERE book_id = ? ORDER BY chapter').all(Number(id));
-  const chapterInfo = chapters.map((row) => {
-    const a = JSON.parse(row.data);
-    return {
-      chapter_id: a.id,
-      chapter_title: a.title,
-      chapter_title_cn: a.title_cn,
-      chapter_author: a.author,
-      chapter_over_img: a.cover_img,
-      chapter_thumbnail_img: null,
-      words_count: a.words_count,
-    };
-  });
+  const chapters = db.prepare('SELECT id, chapter, data FROM articles WHERE book_id = ? ORDER BY chapter, id').all(Number(id));
+  const articleById = new Map(chapters.map((row) => [Number(row.id), JSON.parse(row.data)]));
+  const original = Array.isArray(meta.chapter_simple_info) ? meta.chapter_simple_info : [];
+  const chapterInfo = original.filter((item) => articleById.has(Number(item.chapter_id)))
+    .map((item) => ({ ...item, chapter_num: Number(item.chapter_num || articleById.get(Number(item.chapter_id)).chapter || 0) }));
+  const chapterIds = new Set(chapterInfo.map((item) => Number(item.chapter_id)));
+  for (const row of chapters) {
+    if (chapterIds.has(Number(row.id))) continue;
+    const a = articleById.get(Number(row.id));
+    chapterInfo.push({
+      chapter_id: Number(a.id), sku_lesson_id: a.sku_lesson_id || null,
+      chapter_num: Number(a.chapter || row.chapter), is_online: 1,
+      chapter_title: a.title || '', chapter_title_cn: a.title_cn || '', chapter_author: a.author || null,
+      chapter_over_img: a.cover_img || null, chapter_thumbnail_img: a.thumbnail || null,
+      words_count: a.words_count || 0,
+    });
+  }
+  chapterInfo.sort((a, b) => Number(a.chapter_num || 0) - Number(b.chapter_num || 0) || Number(a.chapter_id) - Number(b.chapter_id));
   const doneRow = db.prepare("SELECT value FROM kv WHERE key = 'read_done'").get();
   const readDone = doneRow ? JSON.parse(doneRow.value) : [];
   const inShelf = !!db.prepare('SELECT 1 AS x FROM bookshelf WHERE book_id = ?').get(Number(id));
-  const wordCount = chapters.reduce((sum, row) => sum + (JSON.parse(row.data).words_count || 0), 0);
+  const info = { ...meta };
+  delete info.id;
+  delete info.readable;
+  delete info.catalog;
+  info.option_tags = info.option_tags || info.optionTags || [];
+  const readable = meta.readable !== false;
   const book = {
+    ...info,
     book_version_id: meta.id,
     book_id: meta.id,
-    sku_chapter_id: chapters.length ? chapters[0].id : meta.id * 100,
-    chapter_count: chapters.length,
+    sku_chapter_id: meta.sku_chapter_id || (chapters.length ? articleById.get(Number(chapters[0].id)).sku_chapter_id : meta.id * 100),
+    chapter_count: Number(meta.chapter_count || chapterInfo.length),
     chapter_simple_info: chapterInfo,
-    status: 0,
-    grade: meta.grade,
-    grade_show_name: meta.grade_show_name,
-    name: meta.name,
-    name_cn: meta.name_cn,
-    cover_img: `/static/cover/${meta.id}.svg`,
-    thumbnail_img: `/static/cover/${meta.id}.svg`,
-    author: meta.author,
-    author_en: meta.author_en,
-    producer: null,
-    audio_producer: null,
-    content_producer: null,
-    is_editor_commend: 1,
-    editor_note: null,
-    update_status: 2,
-    intro: null,
-    intro_detail: meta.intro_detail,
-    pronunciation: '',
-    nationality: meta.nationality,
-    word_count: wordCount,
-    is_restricted: 0,
-    douban_score: meta.douban_score,
-    bohe_score: '',
-    can_free_trial: 1,
-    free_trial_count: 10,
-    sell_template_id: null,
-    has_read_service: 0,
-    book_package_id: 0,
-    buy_type: [2],
-    buy_extra: { book_id: String(meta.id) },
+    reading_mode: Number(meta.reading_mode || 0),
+    cover_img: meta.cover_img || '',
+    thumbnail_img: meta.thumbnail_img || meta.cover_img || '',
+    intro: meta.intro || meta.intro_detail || '',
     tags: meta.tags || [],
-    option_tags: meta.option_tags || [],
-    supporting_service: [2, 3, 1, 4],
-    comment_count: 128,
-    read_count: 1024,
-    buy_status: 1,
+    option_tags: info.option_tags,
+    buy_status: readable ? Number(meta.buy_status || 1) : 0,
+    readable,
     is_in_bookshelf: inShelf,
-    read_done_article_ids: readDone.filter((x) => chapters.some((c) => c.id === x)),
-    recommend_percent: meta.recommend_percent,
-    words_count: wordCount,
+    read_done_article_ids: [...new Set([...(meta.read_done_article_ids || []), ...readDone])].filter((x) => articleById.has(Number(x))),
+    word_count: Number(meta.word_count || 0),
+    words_count: Number(meta.word_count || 0),
   };
-  if (meta.id === 201) {
-    book.update_status = 0;
-    book.reading_mode = 1;
-    book.is_in_bookshelf = true;
-    book.buy_status = 1;
-    book.free_trial_count = 10;
-    book.exclusiveSellId = '';
-    book.comment_count = 5;
-    book.like_count = 12;
-    book.is_liked = 0;
-    book.last_read_article_id = 0;
-  }
   return absolutize(book, baseUrl(req));
 }
 
@@ -255,50 +224,13 @@ function getArticlePublic(id, req) {
   if (!article) return null;
   const book = getBookPublic(article.book_id, req);
   const info = article.article_info || {};
-  const content = info.content || { id: null, text: null, paragraphs: [] };
-  if (!content.phrases) content.phrases = null;
-  if (!info.articleDetails) {
-    info.articleDetails = {
-      title: article.title,
-      title_cn: article.title_cn,
-      online_time: article.online_time,
-      hasAudio: 0,
-      hasExplain: 1,
-      hasSentenceBySentenceTranslation: 1,
-      recommend: article.title_cn || article.title,
-      election: false,
-      tags: [],
-      source: null,
-      difficulty: 0,
-      surfacePlot: null,
-      img: null,
-      skeleton: null,
-      plot_cdn_name: [],
-      oneSentencePlot: null,
-      shareText: null,
-      relationshipImg: null,
-      recording_music: null,
-      pronunciation: 0,
-      translationOrNot: false,
-      culturalExpansion: null,
-      producer: null,
-      content_producer: null,
-      audio_producer: null,
-      audioType: 1,
-      summaryType: null,
-      summaryLink: null,
-      summaryText: null,
-    };
-  }
-  if (!info.relationMap) info.relationMap = { phrase: null, sentence: null, word: null };
-  if (!info.problems) info.problems = { questions: [] };
-  if (!info.audio_list) info.audio_list = {};
-  info.content = content;
+  if (!info.content && article.article_type !== 'interactive_version') info.content = { id: null, text: null, paragraphs: [], phrases: [] };
   article.article_info = info;
-  if (article.article_type !== 'interactive_version') {
-    article.article_type = 'xcourse';
-  }
-  if (!article.problem_info) article.problem_info = { content: { sku_name: 'mint', questions: [] } };
+  const next = db.prepare('SELECT id FROM articles WHERE book_id = ? AND chapter > ? ORDER BY chapter, id LIMIT 1').get(Number(article.book_id), Number(article.chapter || 0));
+  const prev = db.prepare('SELECT id FROM articles WHERE book_id = ? AND chapter < ? ORDER BY chapter DESC, id DESC LIMIT 1').get(Number(article.book_id), Number(article.chapter || 0));
+  article.has_next_article = !!next;
+  article.next_article_is_online = !!next;
+  article.previous_article_id = prev ? Number(prev.id) : null;
   const starRows = db.prepare('SELECT word, data FROM star_words').all();
   const out = {
     ...article,
@@ -316,7 +248,7 @@ function getArticlePublic(id, req) {
 }
 
 function getBookList(req) {
-  const rows = db.prepare('SELECT id FROM books WHERE id != 201 ORDER BY id').all();
+  const rows = db.prepare(hasCorpus() ? "SELECT id FROM books WHERE json_extract(data,'$.readable') = 1 ORDER BY id DESC" : 'SELECT id FROM books ORDER BY id').all();
   return rows.map((r) => {
     const b = getBookPublic(r.id, req);
     return {
@@ -346,9 +278,16 @@ function getBookList(req) {
       comment_count: b.comment_count,
       read_count: b.read_count,
       is_in_bookshelf: b.is_in_bookshelf,
-      has_read_service: 0,
-      sell_template_id: null,
-      buy_status: 1,
+      has_read_service: b.has_read_service || 0,
+      sell_template_id: b.sell_template_id,
+      buy_type: b.buy_type || [],
+      reading_mode: b.reading_mode || 0,
+      article_id: b.last_read_article_id || (b.chapter_simple_info[0] && b.chapter_simple_info[0].chapter_id),
+      is_editor_selected: b.is_editor_commend || 0,
+      has_explain: 1,
+      bohe_score: b.bohe_score || b.bohe_socre || '',
+      last_read_article_id: b.last_read_article_id || 0,
+      buy_status: b.buy_status,
     };
   });
 }
@@ -395,7 +334,7 @@ function setKv(key, value) {
 
 
 function coverSvg(id) {
-  const meta = getBookMeta(id) || STORY_META[id];
+  const meta = getBookMeta(id);
   const palettes = [
     ['#124EE6', '#7D9EF1'],
     ['#00B4AA', '#99E1DD'],
@@ -508,9 +447,258 @@ const DICT = {
 
 const todayArticleId = 1001;
 
+function corpusBooks(readableOnly = true) {
+  const rows = db.prepare(readableOnly
+    ? "SELECT id, data FROM books WHERE json_extract(data,'$.readable') = 1 ORDER BY id DESC"
+    : 'SELECT id, data FROM books ORDER BY id DESC').all();
+  return rows.map((r) => JSON.parse(r.data));
+}
+
+function corpusArticles() {
+  return db.prepare('SELECT id, book_id, chapter, data FROM articles ORDER BY id DESC').all().map((r) => ({ ...JSON.parse(r.data), id: Number(r.id), book_id: Number(r.book_id), chapter: Number(r.chapter) }));
+}
+
+function splitFilter(value) {
+  return String(value || '').split(',').map((v) => v.trim()).filter(Boolean);
+}
+
+function filterCorpusBooks(books, tags, grades) {
+  const category = tags.includes('28') ? 'novel' : '';
+  const tagSet = new Set(tags.filter((t) => t !== '28' && t !== '34' && t !== '35'));
+  const gradeSet = new Set(grades.map(Number));
+  return books.filter((b) => {
+    const bookTags = [...(b.tags || []), ...(b.option_tags || [])].map(String);
+    const categoryMatch = !category || bookTags.some((t) => ['小说','名著','童话','寓言','悬疑','爱情','奇幻','冒险'].includes(t));
+    return categoryMatch && (!tagSet.size || bookTags.some((t) => tagSet.has(t))) && (!gradeSet.size || gradeSet.has(Number(b.grade)));
+  });
+}
+
+function packageData(pack, req) {
+  const data = { ...pack };
+  data.desc = data.desc || data.detail || data.subtitle || '';
+  data.books = (data.books || []).map((item) => {
+    const actual = getBookMeta(item.book_id) || {};
+    return absolutize({ ...item,
+      book_id: item.book_id, book_version_id: item.book_version_id || actual.book_version_id || item.book_id,
+      name: item.name || actual.name, name_cn: item.name_cn || actual.name_cn,
+      reading_mode: Number(item.reading_mode || actual.reading_mode || 0),
+      tags: item.tags || actual.tags || [], option_tags: item.option_tags || actual.option_tags || actual.optionTags || [],
+      status: actual.status, readable: actual.readable,
+    }, baseUrl(req));
+  });
+  return absolutize(data, baseUrl(req));
+}
+
+function articleListItem(article, req) {
+  const book = getBookMeta(article.book_id) || {};
+  return absolutize({
+    article_id: Number(article.id), book_id: Number(article.book_id), book_version_id: article.book_version_id || book.book_version_id || book.book_id,
+    chapter: Number(article.chapter || 0), title: article.title || '', title_cn: article.title_cn || '', author: article.author || book.author || '',
+    cover_img: article.cover_img || book.cover_img || '', thumbnail: article.thumbnail || book.thumbnail_img || '',
+    words_count: article.words_count || 0, grade: book.grade, grade_show_name: book.grade_show_name,
+    tags: article.tags || book.tags || [], reading_mode: book.reading_mode || 0,
+    name: book.name, name_cn: book.name_cn, intro: book.intro, intro_detail: book.intro_detail,
+    can_read: article.can_read, online_time: article.online_time, article_type: article.article_type,
+  }, baseUrl(req));
+}
+
+function handleCorpusApi(api, query, req, body) {
+  const base = baseUrl(req);
+  const books = corpusBooks(true);
+  if (api === 'get_books') {
+    let items = filterCorpusBooks(books, splitFilter(query.get('tag_ids')), splitFilter(query.get('grades')));
+    const cursor = Number(query.get('last_book_id') || 0);
+    if (cursor) items = items.filter((b) => Number(b.book_id) < cursor);
+    const size = Math.min(100, Math.max(1, Number(query.get('page_size') || 10)));
+    const page = items.slice(0, size).map((b) => ({ ...b, article_id: b.last_read_article_id || b.sku_chapter_id }));
+    return ok({ page_items: page, page_over: items.length <= size });
+  }
+  if (api === 'get_all_articles') {
+    const tags = splitFilter(query.get('tag_ids'));
+    const grades = splitFilter(query.get('grades')).map(Number).filter(Number.isFinite);
+    const where = ["json_extract(b.data,'$.readable')=1"];
+    const args = [];
+    if (grades.length) { where.push(`json_extract(b.data,'$.grade') IN (${grades.map(()=>'?').join(',')})`); args.push(...grades); }
+    if (tags.length) {
+      const tagMatch = tags.map(() => `(EXISTS (SELECT 1 FROM json_each(json_extract(a.data,'$.tags')) jt WHERE jt.value=?) OR EXISTS (SELECT 1 FROM json_each(json_extract(b.data,'$.tags')) bt WHERE bt.value=?))`).join(' OR ');
+      where.push(`(${tagMatch})`); for (const tag of tags) args.push(tag, tag);
+    }
+    const cursor = Number(query.get('last_article_id') || 0);
+    if (cursor) { where.push('a.id < ?'); args.push(cursor); }
+    const size = Math.min(100, Math.max(1, Number(query.get('page_size') || 10)));
+    args.push(size + 1);
+    const rows = db.prepare(`SELECT a.id,a.book_id,a.chapter,a.data FROM articles a JOIN books b ON b.id=a.book_id WHERE ${where.join(' AND ')} ORDER BY a.id DESC LIMIT ?`).all(...args);
+    const page = rows.slice(0, size).map((r) => articleListItem({ ...JSON.parse(r.data), id:Number(r.id), book_id:Number(r.book_id), chapter:Number(r.chapter) }, req));
+    return ok({ page_items: page, page_over: rows.length <= size });
+  }
+  if (api === 'get_book_packages') {
+    const size = Math.min(100, Math.max(1, Number(query.get('page_size') || 10)));
+    const page = Math.max(1, Number(query.get('page') || 1));
+    const total = db.prepare('SELECT COUNT(*) AS n FROM packages').get().n;
+    const rows = db.prepare('SELECT data FROM packages ORDER BY sort_order LIMIT ? OFFSET ?').all(size, (page - 1) * size);
+    return ok({ page_items: rows.map((r) => packageData(JSON.parse(r.data), req)), page_over: page * size >= total, cur_page: page });
+  }
+  if (api === 'get_book_package_info') {
+    const id = Number(query.get('book_package_id') || query.get('pack_id') || 0);
+    const row = db.prepare('SELECT data FROM packages WHERE pack_id = ?').get(id);
+    if (!row) return fail(404, 'book package not found');
+    const pack = packageData(JSON.parse(row.data), req);
+    return ok({ ...pack, book_package_id: pack.pack_id, books: pack.books || [] });
+  }
+  if (api === 'get_book_info') {
+    const id = Number(query.get('book_id'));
+    const book = getBookPublic(id, req);
+    return book ? ok(book) : fail(404, 'book not found');
+  }
+  if (api === 'get_article_data') {
+    const article = getArticlePublic(Number(query.get('article_id')), req);
+    return article ? ok(article) : fail(404, 'article not found');
+  }
+  if (api === 'get_book_article') {
+    const bookId = Number(query.get('book_id'));
+    const chapter = Number(query.get('chapter') || 1);
+    const row = db.prepare('SELECT id FROM articles WHERE book_id = ? AND chapter = ? ORDER BY id LIMIT 1').get(bookId, chapter);
+    if (!row) return fail(404, 'chapter not found');
+    return ok(getArticlePublic(row.id, req));
+  }
+  if (api === 'get_tags' || api === 'get_book_mall_tags') {
+    const all = [...new Set(books.flatMap((b) => [...(b.tags || []), ...(b.option_tags || [])]))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    const mode = query.get('tag_id');
+    let selected = all;
+    if (mode === '28') selected = [...new Set(books.filter((b) => (b.tags || []).some((t) => ['小说', '名著', '童话', '寓言', '悬疑', '爱情', '奇幻'].includes(t))).flatMap((b) => b.tags || []))];
+    if (mode === '34') selected = [...new Set(books.filter((b) => Number(b.reading_mode) === 0).flatMap((b) => b.tags || []))];
+    if (mode === '35') selected = [...new Set(books.filter((b) => Number(b.grade) >= 600).flatMap((b) => b.tags || []))];
+    return ok({ page_items: selected.map((name) => ({ id: name, name })) });
+  }
+  if (api === 'get_grades') return ok({ page_items: [100,200,300,400,500,600,700,800].map((code, i) => ({ code, name: ['入门','初阶','初阶+','中阶','中阶+','高阶','高阶+','精通'][i], grade_name: ['入门','初阶','初阶+','中阶','中阶+','高阶','高阶+','精通'][i], sub_codes: '[]' })) });
+  if (api === 'home/recommend_novels' || api === 'home/monthly_top_novels') return ok(books.slice().sort((a,b) => Number(b.read_count||0)-Number(a.read_count||0)).slice(0, api.endsWith('monthly_top_novels') ? 30 : 12));
+  if (api === 'home/daily_free_book') {
+    const b = books.find((x) => Number(x.reading_mode) === 0) || books[0];
+    return ok({ free_date: new Date().toISOString().slice(0,10), title: `今日推荐 · ${b.name_cn}`, book_id: b.book_id, cover_img: b.cover_img, book_intro: b.intro_detail || b.intro, background_color: '#D3AF73', editor_note: b.editor_note, author: b.author, nationality: b.nationality });
+  }
+  if (api === 'home/daily_quote') {
+    const candidateRows = db.prepare("SELECT id,book_id,data FROM articles WHERE json_extract(data,'$.article_type')!='interactive_version' ORDER BY id DESC LIMIT 150").all();
+    let a, sentence;
+    for (const row of candidateRows) {
+      const candidate = JSON.parse(row.data);
+      const found = ((((candidate.article_info||{}).content||{}).paragraphs||[]).flatMap((p)=>p.sentences||[]).find((s)=>s.text&&s.translate));
+      if (found) { a = candidate; sentence = found; break; }
+    }
+    if (!a) return ok(null);
+    const b = getBookMeta(a.book_id) || {};
+    return ok({ online_date: new Date().toISOString().slice(0,10), sentence: sentence.text, translate: sentence.translate, editor_note: '每日金句', book_id: a.book_id, title_cn: b.name_cn, name_cn: b.name_cn, title: b.name, author: b.author, cover_img: b.cover_img, background_color: '#F2E7D5' });
+  }
+  if (api === 'home/today_commend') {
+    const row = db.prepare("SELECT id,data FROM articles WHERE json_extract(data,'$.article_type')!='interactive_version' ORDER BY id DESC LIMIT 1").get();
+    const a = row ? JSON.parse(row.data) : null;
+    if (!a) return ok({ current_time: now(), today_article: [] });
+    a.id = Number(row.id);
+    const p = articleListItem(a, req);
+    return ok({ current_time: now(), read_level_assessment: 'L3', cur_mint_daily_level: 'L3', mint_daily_levels: [{read_level:'L1',display_name:'0-0.5k',order:1},{read_level:'L2',display_name:'0.5-1k',order:2},{read_level:'L3',display_name:'1-2k',order:3}], today_article: [{ ...p, recommend: p.title, thumbnail: p.thumbnail, is_editor_selected: 1, is_read_done: 0, has_explain: 1 }] });
+  }
+  if (api === 'home/hot_read_books' || api === 'home/recent_online_books') {
+    const mode = Number(query.get('reading_mode') || (body.json || {}).reading_mode || 0);
+    const count = Math.max(1, Math.min(50, Number(query.get('n') || (body.json || {}).n || 3)));
+    return ok(books.filter((b) => Number(b.reading_mode || 0) === mode).sort((a,b) => String(b.online_time||'').localeCompare(String(a.online_time||''))).slice(0,count));
+  }
+  if (api === 'home/get_article_collection') {
+    const ids = (body.json && body.json.book_package_ids) || [];
+    const result = [];
+    for (const id of ids) {
+      const row = db.prepare('SELECT data FROM packages WHERE pack_id = ?').get(Number(id));
+      if (!row) continue;
+      const pack = packageData(JSON.parse(row.data), req);
+      const members = pack.books || [];
+      if (members.length) result.push({ book_package_id: pack.pack_id, book_package_name: pack.name, book_list: members, article_map: {} });
+    }
+    return ok(result);
+  }
+  if (api === 'home/get_article_briefs') {
+    return ok(((body.json || {}).article_ids || []).map((id) => { const a = getArticle(id); return a ? articleListItem(a, req) : null; }).filter(Boolean));
+  }
+  if (api === 'home/get_book_briefs') {
+    const input = body.json || {};
+    const ids = input.book_ids || [];
+    const skuIds = new Set(input.sku_chapter_ids || []);
+    return ok(corpusBooks(false).filter((b) => ids.map(Number).includes(Number(b.book_id)) || skuIds.has(Number(b.sku_chapter_id))).map((b) => ({ ...b, book_id: b.book_id })));
+  }
+  if (api === 'get_book_recommend') return ok([]);
+  if (api === 'get_my_bookshelf') {
+    const type = query.get('item_type') || '';
+    const shelfRows = db.prepare('SELECT book_id FROM bookshelf ORDER BY created_at DESC').all();
+    const shelf = shelfRows.map((r) => getBookMeta(r.book_id)).filter(Boolean).map((b) => ({ item_type:'books', book_id:b.book_id, name:b.name, name_cn:b.name_cn, cover_img:b.cover_img, read_percent:0, book_buy_type:0, last_read_article_id:b.last_read_article_id||0, last_read_time:'', book_reading_mode:Number(b.reading_mode||0) }));
+    const doneIds = [...new Set(getKv('read_done', []).map(Number))].filter(Boolean);
+    const doneRows = doneIds.length
+      ? db.prepare(`SELECT id, book_id, data FROM articles WHERE id IN (${doneIds.map(() => '?').join(',')}) ORDER BY id DESC`).all(...doneIds)
+      : [];
+    const articles = doneRows.map((r) => {
+      let a = {};
+      try { a = JSON.parse(r.data || '{}'); } catch {}
+      return { item_type:'articles', book_id:Number(r.book_id || 0), article_id:Number(r.id), name:a.name_en || a.name || a.title || '', name_cn:a.name_cn || a.title_cn || a.title || a.name || '', cover_img:a.cover_img || '', read_percent:100, last_read_article_id:Number(r.id), last_read_time:'' };
+    });
+    const items = type === 'books' ? shelf : type === 'articles' ? articles : [...shelf, ...articles];
+    return ok({ page_items: items, page_over: true });
+  }
+  if (api === 'adv_material/get') {
+    const advId = query.get('advId');
+    if (advId === '40') return ok([{material:JSON.stringify({name:'推荐',url:'/free-read/recommend',order:1})},{material:JSON.stringify({name:'互动小说',url:'/free-read/interactive-fiction',order:2})}]);
+    if (advId === '41') return ok([{elementId:'home_novel',elementTitle:'编辑推荐',order:1,templateId:'div_novel'},{elementId:'home_rank',elementTitle:'本月热读榜',order:2,templateId:'div_rank'},{elementId:'home_free',elementTitle:'今日限免',order:3,templateId:'div_freelimit'},{elementId:'home_quote',elementTitle:'金句日历',order:4,templateId:'div_higsentence'}].map((x)=>({material:JSON.stringify(x)})));
+    if (advId === '49') {
+      const interactive = books.filter((b) => Number(b.reading_mode) === 1);
+      const packs = db.prepare('SELECT data FROM packages ORDER BY sort_order').all().map((r) => JSON.parse(r.data)).filter((p) => (p.books||[]).some((b) => Number(b.reading_mode) === 1));
+      const sections = [];
+      if (packs.length) sections.push({materialId:1,materialVersion:1,material:JSON.stringify({elementId:'interactive_bookList_model',elementTitle:'互动小说书单',elementSubTitle:'选择改变故事',order:1,extra:packs.slice(0,8).map((p)=>({id:p.pack_id,title:p.name,subtitle:p.editor_note||''}))})});
+      if (interactive.length) sections.push({materialId:2,materialVersion:1,material:JSON.stringify({elementId:'interactive_latest_model',elementTitle:'最新上架',order:2,ids:interactive.slice(0,5).map((b)=>b.book_id),image:interactive[0].cover_img})});
+      return ok(sections);
+    }
+    return ok([]);
+  }
+  if (api === 'get_knowledge_cards' || api === 'get_knowledge_cards_preview') {
+    const ids = splitFilter(query.get('point_ids')).map(Number).filter(Number.isFinite);
+    const articleId = Number(query.get('article_id') || 0);
+    let rows;
+    if (articleId && ids.length) rows = db.prepare(`SELECT c.data FROM article_cards ac JOIN cards c ON c.id=ac.card_id WHERE ac.article_id=? AND ac.card_id IN (${ids.map(()=>'?').join(',')})`).all(articleId, ...ids);
+    else if (articleId) rows = db.prepare('SELECT c.data FROM article_cards ac JOIN cards c ON c.id=ac.card_id WHERE ac.article_id=?').all(articleId);
+    else rows = ids.length ? ids.map((id)=>db.prepare('SELECT data FROM cards WHERE id=?').get(id)).filter(Boolean) : [];
+    return ok(rows.map((r)=>JSON.parse(r.data)));
+  }
+  if (api.startsWith('interactive_story/')) {
+    const sub = api.slice('interactive_story/'.length);
+    const interactive = books.filter((b) => Number(b.reading_mode) === 1);
+    if (sub === 'books') return ok({ books: interactive.map((b)=>({ ...b, tags:(b.tags||[]).map(String), extra_attrs:typeof b.extra_attrs==='string'?b.extra_attrs:JSON.stringify(b.extra_attrs||{}), sub_item_id:0, price:19.9, original_price:29.9, sell_id:b.sell_template_id||'' })), tags:[...new Set(interactive.flatMap((b)=>b.tags||[]))].map(String), bought_book_ids:interactive.map((b)=>b.book_id) });
+    if (sub === 'version_list') return ok({versions:[{versionId:1,originVersion:true,name:'初次记忆版'}],activeVersionId:1});
+    if (sub === 'path_detail') {
+      const a = getArticle(query.get('articleId'));
+      const nodes = (((a||{}).article_info||{}).graphMap||{}).nodes||[];
+      const target = nodes.find((n)=>n.pageIsChapterStartPoint) || ((((a||{}).article_info||{}).pages||[])[0]);
+      return ok({storyEntry:target?{targetPageId:target.id}:null,pathNodes:[],storyPath:{isComplete:false}});
+    }
+    if (sub === 'story_endings') return ok({endings:[],outcomesTotalNumber:0,currentRunStoryEndKey:null});
+    if (sub === 'summary') return ok({cultureCardIds:[],wordCount:0,lineCount:0,starWordCount:0,queryWordList:[]});
+    if (sub === 'get_user_culture_cards') {
+      const bookId = Number(query.get('bookId') || query.get('book_id') || 0);
+      const rows = db.prepare('SELECT data FROM articles WHERE book_id=? ORDER BY chapter LIMIT 30').all(bookId);
+      const cards = [];
+      for (const row of rows) cards.push(...((((JSON.parse(row.data).article_info||{}).cultureCards)||[])));
+      return ok(cards);
+    }
+    if (sub === 'book_done_summary') return ok({});
+    if (sub === 'current_run_state') return ok({isEnded:false,endingChapter:null,endingArticleId:null});
+    if (sub === 'book_capacities' || sub === 'capacities_list') return ok({capacities:[]});
+    if (sub === 'book_tasks') return ok({versionId:1,tasks:[],activedTasks:[]});
+    return ok({});
+  }
+  if (api === 'home/book_friend_recommend') return ok([]);
+  return null;
+}
+
 function handleApi(pathname, query, req, body) {
   const base = baseUrl(req);
   const api = pathname.replace(/^\/api\/ireading\/new_reading\//, '');
+  if (hasCorpus()) {
+    const result = handleCorpusApi(api, query, req, body);
+    if (result !== null) return result;
+  }
   const card = (name) => api === name;
 
   if (card('get_user_info')) {
@@ -986,25 +1174,25 @@ function handleApi(pathname, query, req, body) {
         last_read_time: '',
         book_reading_mode: 0,
       }));
-    const doneIds = new Set(getKv('read_done', []).map(Number));
-    const articleRows = db.prepare('SELECT id, book_id, data FROM articles ORDER BY id DESC').all();
-    const articles = articleRows
-      .filter((r) => doneIds.has(Number(r.id)))
-      .map((r) => {
-        let a = {};
-        try { a = JSON.parse(r.data || '{}'); } catch {}
-        return {
-          item_type: 'articles',
-          book_id: Number(r.book_id || 0),
-          article_id: Number(r.id),
-          name: a.name_en || a.name || a.title || '',
-          name_cn: a.name_cn || a.title_cn || a.title || a.name || '',
-          cover_img: a.cover_img || '',
-          read_percent: 100,
-          last_read_article_id: Number(r.id),
-          last_read_time: '',
-        };
-      });
+    const doneIds = [...new Set(getKv('read_done', []).map(Number))].filter(Boolean);
+    const articleRows = doneIds.length
+      ? db.prepare(`SELECT id, book_id, data FROM articles WHERE id IN (${doneIds.map(() => '?').join(',')}) ORDER BY id DESC`).all(...doneIds)
+      : [];
+    const articles = articleRows.map((r) => {
+      let a = {};
+      try { a = JSON.parse(r.data || '{}'); } catch {}
+      return {
+        item_type: 'articles',
+        book_id: Number(r.book_id || 0),
+        article_id: Number(r.id),
+        name: a.name_en || a.name || a.title || '',
+        name_cn: a.name_cn || a.title_cn || a.title || a.name || '',
+        cover_img: a.cover_img || '',
+        read_percent: 100,
+        last_read_article_id: Number(r.id),
+        last_read_time: '',
+      };
+    });
     let items = [];
     if (itemType === 'books') items = books;
     else if (itemType === 'articles') items = articles;

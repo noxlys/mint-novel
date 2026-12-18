@@ -5,6 +5,7 @@
   "description": "Self-hosted backend for the Mint Novel H5 reading app",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "import-corpus": "python3 import_corpus.py"
   }
 }

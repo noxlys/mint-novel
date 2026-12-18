@@ -27,7 +27,8 @@ mint-novel/
 │       ├── res/               图标、主题、字符串
 │       └── assets/web/        内置 H5 离线包（481 个文件）
 ├── server/                    自建后端（Node.js + SQLite）
-│   ├── server.js              全部接口实现
+│   ├── server.js              全部接口实现（支持完整语料库）
+│   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
 ├── dist/薄荷小说-1.0.0.apk     已构建 APK
@@ -46,18 +47,27 @@ node server.js
 # 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./mint.db
 ```
 
+导入完整语料（836 本可读书、8,575 篇章节、325 个书单、20 本互动小说）：
+
+```sh
+cd server
+python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./mint.db
+```
+
 重置数据：删除 `server/mint.db` 后重启。
+
+当前线上后端：`http://193.112.22.24:8787`（systemd 服务 `mint-novel`，数据目录 `/opt/mint-novel`）。
 
 ### 2. 安装并运行 APK
 
-- **模拟器**：APK 默认连 `http://10.0.2.2:8787`（宿主机 `127.0.0.1:8787`），直接安装启动即可：
+- **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
   ```sh
   adb install -r dist/薄荷小说-1.0.0.apk
   adb shell am start -n com.mintnovel.app/.MainActivity
   ```
 
-- **真机（同一局域网）**：把后端跑在电脑上，指定后端地址启动一次（会持久化记住）：
+- **临时指定其他后端**（会持久化记住）：
 
   ```sh
   adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787

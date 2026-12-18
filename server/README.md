@@ -11,12 +11,21 @@ node server.js
 # 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./mint.db
 ```
 
-重置数据：删除 `server/mint.db` 后重启即可重新灌入示例书籍与互动小说。
+## 导入完整语料
+
+用 Python 标准库将语料 ZIP 导入 SQLite。导入会替换书籍、章节、知识卡和书单表，同时保留 `notes`、`star_words`、`bookshelf`、`settings`、`kv`、`story_state`：
+
+```sh
+cd server
+python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./mint.db
+```
+
+导入包含 950 本书籍元数据、836 本可读书、8,575 篇章节、325 个书单和关联知识卡。锁定书保留元数据，但不出现在书城/阅读列表中。重复运行可安全更新语料。
 
 ## 模拟器 / 真机连接
 
-- 模拟器：APK 默认后端地址是 `http://10.0.2.2:8787`（即宿主机 127.0.0.1:8787），直接启动即可。
-- 真机（同一局域网）：把后端跑在电脑上，然后指定地址启动一次 APK（会记住）：
+- 默认后端：APK 默认后端地址是 `http://193.112.22.24:8787`，直接启动即可。
+- 其他地址：把后端跑在电脑上，然后指定地址启动一次 APK（会记住）：
 
 ```sh
 adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787
@@ -27,7 +36,7 @@ adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.1
 ## 已实现接口（统一信封 `{code:1,data:...}`）
 
 - 用户/配置：`get_user_info`（固定用户，VIP 全开）、`get_settings`、`get_survey_result`、`check_migrate/mint_reading`、`get_red_dot`、`get_try_vip_info`、`membership/*`
-- 首页/书城：`adv_material/get?advId=40/41/49`、`home/recommend_novels`、`home/monthly_top_novels`、`home/daily_free_book`、`home/daily_quote`、`home/today_commend`、`home/hot_read_books`、`home/book_friend_recommend`、`home/get_article_collection`、`get_books`、`get_book_info`、`get_book_package_info`
+- 首页/书城：`adv_material/get?advId=40/41/49`、`home/recommend_novels`、`home/monthly_top_novels`、`home/daily_free_book`、`home/daily_quote`、`home/today_commend`、`home/hot_read_books`、`home/recent_online_books`、`home/book_friend_recommend`、`home/get_article_collection`、`home/get_article_briefs`、`home/get_book_briefs`、`get_books`、`get_all_articles`、`get_book_packages`、`get_book_info`、`get_book_package_info`、`get_tags`、`get_grades`
 - 阅读：`get_article_data`、`get_book_article`、`get_knowledge_cards`、`query_word_dict`、`get_article_comments`、`list_comments`、`submit_article_answer`、`submit_article_done`、`submit_query_word`、`update_reading_time`、`set_read_mode`
 - 生词/笔记/书架：`add_star_word`、`del_star_word`、`batch_del_star_words`、`star_words`、`clean_new_star_words`、`collect_words/*`、`add_note`/`get_notes`/`get_my_notes`/`del_note`、`add_bookshelf/*`/`cancel_bookshelf/*`/`get_my_bookshelf`
 - 互动小说：`interactive_story/books`、`version_list`、`path_detail`、`current_run_state`、`record_node`、`book_capacities`、`book_tasks`、`play_npc_current_task`、`get_user_npc_play`、`npc_custom_names`、`summary`、`story_endings`、`reshape`、`switch_version`、`replay`、`record_jump_entry` 等
@@ -37,4 +46,4 @@ adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.1
 
 ## 数据
 
-`seed.js` 内置 3 本公版/改编英文书（6 篇文章）和 1 个互动小说《守灯人》（3 页：对话 → 旁白 → 结局），全部写入 SQLite。可以自行修改 `seed.js` 或直接操作 `mint.db` 扩充内容。
+未导入语料时，服务保留内置示例数据作为开发回退。完整语料导入后，首页、书城、阅读、书单和互动小说接口从 SQLite 读取语料数据。

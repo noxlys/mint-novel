@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
             apiBase = fromIntent.trim();
             getSharedPreferences("mint", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
         } else {
-            apiBase = getSharedPreferences("mint", MODE_PRIVATE).getString("api_base", "http://10.0.2.2:8787");
+            apiBase = getSharedPreferences("mint", MODE_PRIVATE).getString("api_base", "http://193.112.22.24:8787");
         }
         while (apiBase.endsWith("/")) {
             apiBase = apiBase.substring(0, apiBase.length() - 1);

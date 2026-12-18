@@ -376,6 +376,97 @@ function setKv(key, value) {
   db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
 }
 
+const SURVEY_KV_KEY = 'welcome_survey';
+const DEFAULT_SURVEY = {
+  has_done_survey: true,
+  read_level: 'L3',
+  word_level: 'L3',
+  last_word_level: 'L3',
+  learn_goal: ['保持语感', '提升词汇量'],
+  interest: ['小说故事', '文学名著'],
+  profession: ['大学生'],
+  target: '"小步坚持"',
+  learn_time: '晚上（18:00-22:00）',
+  app_source: '应用商店',
+};
+const LEVEL_TO_READ_LEVEL = {
+  '小学': 'L1',
+  '初中': 'L2',
+  '高中': 'L4',
+  '四级': 'L5',
+  '六级考研': 'L6',
+  '出国专业': 'L7',
+  'L1': 'L1', 'L2': 'L2', 'L3': 'L3', 'L4': 'L4', 'L5': 'L5', 'L6': 'L6', 'L7': 'L7',
+};
+const READ_LEVEL_TO_WORD_LEVEL = {
+  L1: '小学', L2: '初中', L3: '初中', L4: '高中', L5: '四级', L6: '六级考研', L7: '出国专业',
+};
+
+function toStringList(value) {
+  if (Array.isArray(value)) return value.map((v) => String(v)).filter((v) => v.trim() !== '');
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return toStringList(parsed);
+    } catch {}
+    return [value];
+  }
+  return [];
+}
+
+function getSurvey() {
+  const stored = getKv(SURVEY_KV_KEY, null);
+  const survey = { ...DEFAULT_SURVEY, ...(stored && typeof stored === 'object' ? stored : {}) };
+  survey.learn_goal = toStringList(survey.learn_goal);
+  survey.interest = toStringList(survey.interest);
+  survey.profession = toStringList(survey.profession);
+  const rawLevel = String(survey.read_level || survey.word_level || '').replace(/\s+/g, '');
+  const readLevel = LEVEL_TO_READ_LEVEL[rawLevel] || survey.read_level || 'L3';
+  survey.read_level = readLevel;
+  survey.word_level = survey.word_level || readLevel;
+  survey.last_word_level = survey.last_word_level || readLevel;
+  survey.has_done_survey = true;
+  return survey;
+}
+
+function saveSurvey(payload) {
+  const b = payload && typeof payload === 'object' ? payload : {};
+  const next = getSurvey();
+  const pick = (keys) => {
+    for (const key of keys) {
+      const value = b[key];
+      if (value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '')) return value;
+    }
+    return undefined;
+  };
+  const learnGoal = pick(['learn_goal', 'purpose']);
+  if (learnGoal !== undefined) next.learn_goal = toStringList(learnGoal);
+  const interest = pick(['interest']);
+  if (interest !== undefined) next.interest = toStringList(interest);
+  const profession = pick(['profession', 'identity']);
+  if (profession !== undefined) next.profession = toStringList(profession);
+  const target = pick(['target', 'goal']);
+  if (target !== undefined) next.target = String(target);
+  const learnTime = pick(['learn_time']);
+  if (learnTime !== undefined) next.learn_time = String(learnTime);
+  const appSource = pick(['app_source']);
+  if (appSource !== undefined) next.app_source = String(appSource);
+  const vocabulary = pick(['vocabulary']);
+  if (vocabulary !== undefined) next.vocabulary = Number(vocabulary) || vocabulary;
+
+  const rawLevel = pick(['read_level', 'word_level', 'last_word_level']);
+  if (rawLevel !== undefined) {
+    const compact = String(rawLevel).replace(/\s+/g, '');
+    const readLevel = LEVEL_TO_READ_LEVEL[compact] || next.read_level || 'L3';
+    next.read_level = readLevel;
+    next.last_word_level = readLevel;
+    next.word_level = READ_LEVEL_TO_WORD_LEVEL[readLevel] || readLevel;
+  }
+  next.has_done_survey = true;
+  setKv(SURVEY_KV_KEY, next);
+  return next;
+}
+
 
 
 function coverSvg(id) {
@@ -830,12 +921,12 @@ function handleApi(pathname, query, req, body) {
     return ok({ items: [], read_days_infos: [] });
   }
   if (card('user_read_plan/query_plan_cards')) return ok([]);
-  if (card('get_survey_result')) return ok({ has_done_survey: true, read_level: 'L3', word_level: '3000', last_word_level: '3000' });
+  if (card('get_survey_result')) return ok(getSurvey());
+  if (card('submit_welcome_survey')) return ok({ ...saveSurvey(body.json || {}), is_success: true });
   if (card('check_migrate/mint_reading') || card('check_migrate/ireading')) return ok({ status: -1 });
   if (card('get_test_group')) return ok({});
   if (card('mint_im/access')) return ok({ status: 'disabled' });
   if (card('get_ad_item')) return ok({});
-  if (card('get_survey_result')) return ok({ has_done_survey: true });
   if (api.startsWith('get_award_event/')) return ok({ canAward: false });
   if (card('check_last_continuous')) return ok({ has_continuous: false, continuous_days: 0, can_replenish: false });
   if (card('user_read_plan/check')) return ok({ has_plan: false, plan: null });
@@ -1218,8 +1309,26 @@ function handleApi(pathname, query, req, body) {
     return ok(rows.map((r) => ({ word: r.word, ...JSON.parse(r.data || '{}'), created_at: r.created_at })));
   }
 
-  if (card('get_settings')) return ok([]);
-  if (card('submit_setting')) return ok({});
+  if (card('get_settings')) {
+    const rows = db.prepare('SELECT value FROM settings ORDER BY key').all();
+    return ok(rows.map((r) => {
+      try { return JSON.parse(r.value); } catch { return null; }
+    }).filter(Boolean));
+  }
+  if (card('submit_setting')) {
+    const b = body.json || {};
+    const name = String(b.button_name || '').trim();
+    if (name) {
+      const item = {
+        button_name: name,
+        button_status: Number(b.button_status ?? 1),
+        setting_detail: String(b.setting_detail || ''),
+      };
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+        .run(name, JSON.stringify(item));
+    }
+    return ok({});
+  }
 
   if (card('submit_article_answer')) return ok({});
   if (card('submit_article_done')) {

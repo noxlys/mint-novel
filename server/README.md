@@ -22,6 +22,19 @@ python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db 
 
 导入包含 950 本书籍元数据、836 本可读书、8,575 篇章节、325 个书单和关联知识卡。锁定书保留元数据，但不出现在书城/阅读列表中。重复运行可安全更新语料。
 
+## 导入本地词典
+
+词典表 `dict` 支持 ECDICT 完整英汉词典 + 语料中的上下文词汇/词组释义：
+
+```sh
+cd server
+python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
+# 只从已导入语料提取词汇/词组释义：
+python3 import_dict.py --db ./mint.db --skip-ecdict
+```
+
+`query_word_dict` 会优先查询 `dict` 表（约 78 万词条），再回退到内置示例词典。ECDICT 数据来源：https://github.com/skywind3000/ECDICT （MIT）。
+
 ## APK 下载与应用内更新
 
 - `GET /apk`：下载最新 APK

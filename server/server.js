@@ -60,6 +60,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS packages (pack_id INTEGER PRIMARY KEY, sort_order INTEGER NOT NULL, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS article_cards (article_id INTEGER NOT NULL, card_id INTEGER NOT NULL, project_id INTEGER, PRIMARY KEY(article_id, card_id));
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS dict (word TEXT PRIMARY KEY, data TEXT NOT NULL);
 `);
 
 // Legacy demo metadata is used only when a database has no imported corpus.
@@ -337,6 +338,28 @@ function getApkMeta() {
     publishedAt: String(meta.publishedAt || ''),
     apkUrl: '/apk',
   };
+}
+
+function lookupDictWord(raw) {
+  const original = String(raw || '').trim();
+  if (!original) return null;
+  const lower = original.toLowerCase();
+  const compactKey = lower.replace(/\s+/g, ' ');
+  const stripped = compactKey.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
+  const noPossessive = compactKey.replace(/['’]s$/, '');
+  const candidates = [];
+  for (const key of [compactKey, stripped, noPossessive]) {
+    if (key && !candidates.includes(key)) candidates.push(key);
+  }
+  for (const key of candidates) {
+    const row = db.prepare('SELECT data FROM dict WHERE word = ?').get(key);
+    if (row) {
+      try {
+        return JSON.parse(row.data);
+      } catch {}
+    }
+  }
+  return null;
 }
 
 function getKv(key, fallback) {
@@ -1133,12 +1156,30 @@ function handleApi(pathname, query, req, body) {
   if (card('query_word_dict')) {
     const word = (query.get('word') || '').trim();
     const key = word.toLowerCase();
+    const local = lookupDictWord(word);
+    if (local) {
+      const phonetic = local.phonetic
+        ? (local.phonetic.startsWith('/') ? local.phonetic : '/' + local.phonetic + '/')
+        : '';
+      const means = Array.isArray(local.means) && local.means.length
+        ? local.means
+        : [{ type: '', means: local.translation || '' }];
+      return ok({
+        origin_word: key,
+        is_valid: 1,
+        topic_id: 100000 + key.length * 31,
+        mean_info: means,
+        audio_info: { uk: { accent: phonetic, audio: '' }, us: { accent: phonetic, audio: '' } },
+        ukPhonetic: { accent: phonetic, audio: '' },
+        usPhonetic: { accent: phonetic, audio: '' },
+      });
+    }
     const e = DICT[key];
     return ok({
       origin_word: key,
       is_valid: e ? 1 : 0,
       topic_id: e ? 100000 + key.length * 31 : 0,
-      mean_info: e ? [{ type: e.type || '', means: e.means }] : [{ type: '', means: '本地示例词典暂未收录' }],
+      mean_info: e ? [{ type: e.type || '', means: e.means }] : [{ type: '', means: '本地词典暂未收录' }],
       audio_info: { uk: { accent: e ? e.uk : '', audio: '' }, us: { accent: e ? e.us : '', audio: '' } },
       ukPhonetic: { accent: e ? e.uk : '', audio: '' },
       usPhonetic: { accent: e ? e.us : '', audio: '' },

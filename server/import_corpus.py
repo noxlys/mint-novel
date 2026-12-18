@@ -109,6 +109,7 @@ def main():
           CREATE TABLE IF NOT EXISTS packages (pack_id INTEGER PRIMARY KEY, sort_order INTEGER NOT NULL, data TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS article_cards (article_id INTEGER NOT NULL, card_id INTEGER NOT NULL, project_id INTEGER, PRIMARY KEY(article_id, card_id));
           CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS dict (word TEXT PRIMARY KEY, data TEXT NOT NULL);
           CREATE INDEX IF NOT EXISTS idx_articles_book_chapter ON articles(book_id, chapter);
           CREATE INDEX IF NOT EXISTS idx_article_cards_article ON article_cards(article_id);
           CREATE INDEX IF NOT EXISTS idx_packages_sort ON packages(sort_order);

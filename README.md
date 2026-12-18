@@ -54,6 +54,13 @@ cd server
 python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./mint.db
 ```
 
+导入本地词典（ECDICT 英汉词典 + 语料上下文词汇，约 78 万词条）：
+
+```sh
+cd server
+python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
+```
+
 重置数据：删除 `server/mint.db` 后重启。
 
 当前线上后端：`http://193.112.22.24:8787`（systemd 服务 `mint-novel`，数据目录 `/opt/mint-novel`）。

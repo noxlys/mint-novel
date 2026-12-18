@@ -9,6 +9,8 @@ const { buildBooks, buildStory } = require('./seed');
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'mint.db');
+const APK_PATH = process.env.APK_PATH || path.join(__dirname, 'mint-novel.apk');
+const APK_META_PATH = process.env.APK_META_PATH || path.join(__dirname, 'apk.json');
 
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
@@ -315,6 +317,26 @@ function ok(data) {
 
 function fail(code, message) {
   return { code, message, data: null };
+}
+
+function getApkMeta() {
+  let meta = {};
+  try {
+    meta = JSON.parse(fs.readFileSync(APK_META_PATH, 'utf8'));
+  } catch {}
+  let size = Number(meta.size || 0);
+  try {
+    size = fs.statSync(APK_PATH).size;
+  } catch {}
+  return {
+    versionCode: Number(meta.versionCode || 0),
+    versionName: String(meta.versionName || ''),
+    notes: String(meta.notes || ''),
+    size,
+    sha256: String(meta.sha256 || ''),
+    publishedAt: String(meta.publishedAt || ''),
+    apkUrl: '/apk',
+  };
 }
 
 function getKv(key, fallback) {
@@ -1379,17 +1401,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (pathname === '/') {
+    const apkMeta = getApkMeta();
     const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>薄荷小说</title>
 <style>body{font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f5f7f8;color:#222}.box{text-align:center;padding:32px 24px;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0001}a{display:inline-block;margin-top:16px;padding:12px 28px;border-radius:999px;background:#00b4aa;color:#fff;text-decoration:none;font-size:16px}p{color:#666;font-size:14px;line-height:1.6}</style></head>
-<body><div class="box"><h1>薄荷小说</h1><p>全库后端已就绪 · 193.112.22.24:8787</p><a href="/apk">下载最新 APK（1.0.1）</a></div></body></html>`;
+<body><div class="box"><h1>薄荷小说</h1><p>全库后端已就绪 · 193.112.22.24:8787</p><a href="/apk">下载最新 APK（${apkMeta.versionName || '未知'}）</a></div></body></html>`;
     res.writeHead(200, { ...cors, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(html);
     return;
   }
+  if (pathname === '/api/app/version' || pathname === '/app/version') {
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(ok(getApkMeta())));
+    return;
+  }
   if (pathname === '/apk' || pathname === '/download/apk') {
-    const apkPath = process.env.APK_PATH || path.join(__dirname, 'mint-novel.apk');
     try {
-      const stat = fs.statSync(apkPath);
+      const stat = fs.statSync(APK_PATH);
       res.writeHead(200, {
         ...cors,
         'Content-Type': 'application/vnd.android.package-archive',
@@ -1397,7 +1424,7 @@ const server = http.createServer(async (req, res) => {
         'Content-Length': stat.size,
         'Cache-Control': 'no-store',
       });
-      fs.createReadStream(apkPath).pipe(res);
+      fs.createReadStream(APK_PATH).pipe(res);
     } catch {
       res.writeHead(404, { ...cors, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ code: 404, message: 'apk not found', data: null }));

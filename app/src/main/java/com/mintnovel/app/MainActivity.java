@@ -2,12 +2,19 @@ package com.mintnovel.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,11 +30,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.Toast;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -45,6 +59,10 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ProgressBar progressBar;
     private String apiBase;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private long lastUpdateCheck = 0L;
+    private boolean updateDialogShowing = false;
+    private File pendingApk;
 
     private void resolveApiBase() {
         String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
@@ -412,6 +430,225 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+        }
+        if (pendingApk != null && canInstallPackages()) {
+            File apk = pendingApk;
+            pendingApk = null;
+            doInstallApk(apk);
+            return;
+        }
+        mainHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                maybeCheckForUpdate();
+            }
+        }, 1200);
+    }
+
+    private void maybeCheckForUpdate() {
+        if (updateDialogShowing) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheck < 30L * 60L * 1000L) {
+            return;
+        }
+        lastUpdateCheck = now;
+        checkForUpdate();
+    }
+
+    private void checkForUpdate() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    URL url = new URL(apiBase + "/api/app/version");
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+                    if (conn.getResponseCode() != 200) {
+                        return;
+                    }
+                    String raw = new String(readAllBytes(conn.getInputStream()), StandardCharsets.UTF_8);
+                    JSONObject root = new JSONObject(raw);
+                    JSONObject data = root.optJSONObject("data");
+                    if (data == null) {
+                        return;
+                    }
+                    final long remoteCode = data.optLong("versionCode", 0L);
+                    final String remoteName = data.optString("versionName", "");
+                    final String notes = data.optString("notes", "");
+                    final String apkUrl = data.optString("apkUrl", "/apk");
+                    final long expectedSize = data.optLong("size", 0L);
+                    PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    long currentCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                    if (remoteCode > currentCode) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                showUpdateDialog(remoteCode, remoteName, notes, apkUrl, expectedSize);
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void showUpdateDialog(final long remoteCode, final String remoteName, final String notes,
+                                  final String apkUrl, final long expectedSize) {
+        if (isFinishing() || updateDialogShowing) {
+            return;
+        }
+        updateDialogShowing = true;
+        String message = notes == null || notes.trim().isEmpty() ? "发现新版本，是否立即更新？" : notes.trim();
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + remoteName)
+                .setMessage(message)
+                .setPositiveButton("立即更新", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        updateDialogShowing = false;
+                        downloadAndInstall(apkUrl, expectedSize);
+                    }
+                })
+                .setNegativeButton("稍后", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        updateDialogShowing = false;
+                    }
+                })
+                .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(android.content.DialogInterface dialog) {
+                        updateDialogShowing = false;
+                    }
+                })
+                .show();
+    }
+
+    private void downloadAndInstall(final String apkUrl, final long expectedSize) {
+        final ProgressDialog progress = new ProgressDialog(this);
+        progress.setMessage("正在下载更新...");
+        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setIndeterminate(true);
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    String fullUrl = apkUrl;
+                    if (!fullUrl.startsWith("http://") && !fullUrl.startsWith("https://")) {
+                        fullUrl = apiBase + (fullUrl.startsWith("/") ? fullUrl : "/" + fullUrl);
+                    }
+                    conn = (HttpURLConnection) new URL(fullUrl).openConnection();
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(30000);
+                    if (conn.getResponseCode() != 200) {
+                        throw new IOException("HTTP " + conn.getResponseCode());
+                    }
+                    int total = conn.getContentLength();
+                    File dir = new File(getCacheDir(), "update");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    File apkFile = new File(dir, "update.apk");
+                    InputStream in = conn.getInputStream();
+                    FileOutputStream out = new FileOutputStream(apkFile);
+                    byte[] buffer = new byte[8192];
+                    int n;
+                    long read = 0;
+                    long lastTick = 0;
+                    while ((n = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, n);
+                        read += n;
+                        if (total > 0) {
+                            long now = System.currentTimeMillis();
+                            if (now - lastTick > 200 || read == total) {
+                                lastTick = now;
+                                final int pct = (int) Math.min(100, read * 100 / total);
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        progress.setIndeterminate(false);
+                                        progress.setMax(100);
+                                        progress.setProgress(pct);
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    out.flush();
+                    out.close();
+                    in.close();
+                    conn.disconnect();
+                    if (expectedSize > 0 && apkFile.length() != expectedSize) {
+                        throw new IOException("文件大小不一致");
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            progress.dismiss();
+                            installApk(apkFile);
+                        }
+                    });
+                } catch (final Exception e) {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            progress.dismiss();
+                            Toast.makeText(MainActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private boolean canInstallPackages() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return getPackageManager().canRequestPackageInstalls();
+        }
+        return true;
+    }
+
+    private void installApk(File apkFile) {
+        if (!canInstallPackages()) {
+            pendingApk = apkFile;
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                Toast.makeText(this, "请允许安装未知应用，返回后将自动安装", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "请到系统设置中允许安装未知应用", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        doInstallApk(apkFile);
+    }
+
+    private void doInstallApk(File apkFile) {
+        try {
+            Uri uri = ApkProvider.uriFor(apkFile);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.setClipData(ClipData.newRawUri("apk", uri));
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "无法启动安装器：" + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 

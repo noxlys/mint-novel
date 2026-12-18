@@ -22,6 +22,13 @@ python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db 
 
 导入包含 950 本书籍元数据、836 本可读书、8,575 篇章节、325 个书单和关联知识卡。锁定书保留元数据，但不出现在书城/阅读列表中。重复运行可安全更新语料。
 
+## APK 下载与应用内更新
+
+- `GET /apk`：下载最新 APK
+- `GET /api/app/version`：返回 `apk.json` 中的版本信息（`versionCode` / `versionName` / `notes` / `size` / `sha256` / `apkUrl`）
+- App 启动/回到前台时检查该接口，若服务端 `versionCode` 大于本地版本则弹窗提示，下载 `/apk` 后通过内置 `ApkProvider` 调起系统安装器
+- 发布新版本：替换 `mint-novel.apk`，并同步更新 `apk.json` 中的 `versionCode`、`versionName`、`notes`、`sha256`、`publishedAt`（`size` 会自动读取文件大小）
+
 ## 模拟器 / 真机连接
 
 - 默认后端：APK 默认后端地址是 `http://193.112.22.24:8787`，直接启动即可。

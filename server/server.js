@@ -714,9 +714,19 @@ function handleCorpusApi(api, query, req, body) {
     if (sub === 'current_run_state') return ok({isEnded:false,endingChapter:null,endingArticleId:null});
     if (sub === 'book_capacities' || sub === 'capacities_list') return ok({capacities:[]});
     if (sub === 'book_tasks') return ok({versionId:1,tasks:[],activedTasks:[]});
+    if (sub === 'npc_custom_names') return ok([]);
+    if (sub === 'get_user_npc_play') return ok({});
+    if (sub === 'play_npc_current_task') return ok({task:null,relatedStats:[]});
+    if (sub === 'record_node' || sub === 'record_jump_entry' || sub === 'reshape' || sub === 'switch_version' ||
+        sub === 'replay' || sub === 'capacity_change' || sub === 'play_npc_start_tasks' ||
+        sub === 'play_npc_task_over' || sub === 'play_npc' || sub === 'npc_custom_name') return ok({success:true});
     return ok({});
   }
   if (api === 'home/book_friend_recommend') return ok([]);
+  if (api === 'exam_article/current_attempt') {
+    const articleId = Number(query.get('article_id') || 0);
+    return ok({ article_id: articleId, attempt_no: 1, status: 0, question_type: null, answer_json: null, duration_ms: null, submitted_at: null });
+  }
   return null;
 }
 

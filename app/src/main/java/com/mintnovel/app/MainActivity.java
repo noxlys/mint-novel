@@ -35,6 +35,8 @@ import java.util.Map;
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://reading.baicizhan.com/h5/moon-reading.html";
+    private static final String DEFAULT_API_BASE = "http://193.112.22.24:8787";
+    private static final String LEGACY_API_BASE = "http://10.0.2.2:8787";
     private static final String LOCAL_HOST = "reading.baicizhan.com";
     private static final String CDN_HOST = "ali.bczcdn.com";
     private static final String CDN_ASSET_PREFIX = "/moon-reading/assets/";
@@ -50,7 +52,12 @@ public class MainActivity extends Activity {
             apiBase = fromIntent.trim();
             getSharedPreferences("mint", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
         } else {
-            apiBase = getSharedPreferences("mint", MODE_PRIVATE).getString("api_base", "http://193.112.22.24:8787");
+            android.content.SharedPreferences prefs = getSharedPreferences("mint", MODE_PRIVATE);
+            apiBase = prefs.getString("api_base", DEFAULT_API_BASE);
+            if (LEGACY_API_BASE.equals(apiBase)) {
+                apiBase = DEFAULT_API_BASE;
+                prefs.edit().putString("api_base", apiBase).apply();
+            }
         }
         while (apiBase.endsWith("/")) {
             apiBase = apiBase.substring(0, apiBase.length() - 1);

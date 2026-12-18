@@ -13,6 +13,12 @@ import com.pageturn.reader.data.model.CollectWordsStatistics
 import com.pageturn.reader.data.model.KnowledgeCard
 import com.pageturn.reader.data.model.NoteItem
 import com.pageturn.reader.data.model.StarWordsData
+import com.pageturn.reader.data.model.StoryArticle
+import com.pageturn.reader.data.model.StoryBookDetail
+import com.pageturn.reader.data.model.StoryPathDetail
+import com.pageturn.reader.data.model.StoryRunState
+import com.pageturn.reader.data.model.StorySummary
+import com.pageturn.reader.data.model.StoryVersions
 import com.pageturn.reader.data.model.WordDictResult
 import com.pageturn.reader.data.model.DailyFreeBook
 import com.pageturn.reader.data.model.DailyQuote
@@ -160,5 +166,55 @@ class GoldenTest {
         val api = ReaderApi(TestFixtures.apiClient("get_knowledge_cards__article_id-1005.json"))
         val actual = api.getKnowledgeCards(1005)
         assertGolden("get_knowledge_cards", ApiJson.encodeToJsonElement(ListSerializer(KnowledgeCard.serializer()), actual))
+    }
+
+    @Test
+    fun storyBookDetail() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("get_book_info__book_id-101.json"))
+        val actual = api.getStoryBookDetail(101)!!
+        assertGolden("story_book_detail", ApiJson.encodeToJsonElement(StoryBookDetail.serializer(), actual))
+    }
+
+    @Test
+    fun storyVersions() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("interactive_story__version_list__book_id-201.json"))
+        val actual = api.getStoryVersions(201)
+        assertGolden("story_versions", ApiJson.encodeToJsonElement(StoryVersions.serializer(), actual))
+    }
+
+    @Test
+    fun storyPathDetail() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("interactive_story__path_detail__book_id-201.json"))
+        val actual = api.getStoryPathDetail(3001, 1)
+        assertGolden("story_path_detail", ApiJson.encodeToJsonElement(StoryPathDetail.serializer(), actual))
+    }
+
+    @Test
+    fun storyRunState() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("interactive_story__current_run_state__book_id-201.json"))
+        val actual = api.getStoryRunState(201, 1)
+        assertGolden("story_run_state", ApiJson.encodeToJsonElement(StoryRunState.serializer(), actual))
+    }
+
+    @Test
+    fun storyCapacitiesAndTasks() = runBlocking {
+        val capApi = StoryApi(TestFixtures.apiClient("interactive_story__book_capacities__book_id-201.json"))
+        assertGolden("story_capacities", JsonArray(StoryApi(TestFixtures.apiClient("interactive_story__book_capacities__book_id-201.json")).getStoryCapacities(201, 1)))
+        val tasksApi = StoryApi(TestFixtures.apiClient("interactive_story__book_tasks__book_id-201.json"))
+        assertGolden("story_tasks", JsonArray(tasksApi.getStoryTasks(201, 1)))
+    }
+
+    @Test
+    fun storyArticle() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("get_article_data__article_id-3001.json"))
+        val actual = api.getStoryArticle(3001)!!
+        assertGolden("story_article", ApiJson.encodeToJsonElement(StoryArticle.serializer(), actual))
+    }
+
+    @Test
+    fun storySummary() = runBlocking {
+        val api = StoryApi(TestFixtures.apiClient("interactive_story__summary__article_id-3001.json"))
+        val actual = api.getStorySummary(3001, 2)
+        assertGolden("story_summary", ApiJson.encodeToJsonElement(StorySummary.serializer(), actual))
     }
 }

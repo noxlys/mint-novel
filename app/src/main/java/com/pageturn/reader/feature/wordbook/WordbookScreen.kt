@@ -48,6 +48,7 @@ import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.model.StarWord
 import com.pageturn.reader.data.model.StarWordsData
 import com.pageturn.reader.data.model.WordStatistic
+import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.Empty
 import com.pageturn.reader.designsystem.components.ErrorView
@@ -70,6 +71,7 @@ fun WordbookScreen(
     val batchPending by vm.batchPending.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
 
+    SystemBarAppearance(lightIcons = false)
     val data = (wordsState as? QueryState.Success)?.data
     val words = data?.starWordsList ?: emptyList()
 

@@ -13,7 +13,17 @@ import {
   getTodayCommend,
 } from '../src/api/home'
 import { getMyBookshelf } from '../src/api/shelf'
-import { getStoryBooks } from '../src/api/story'
+import {
+  getStoryArticle,
+  getStoryBookDetail,
+  getStoryBooks,
+  getStoryCapacities,
+  getStoryPathDetail,
+  getStoryRunState,
+  getStorySummary,
+  getStoryTasks,
+  getStoryVersions,
+} from '../src/api/story'
 import {
   getArticleData,
   getKnowledgeCards,
@@ -72,6 +82,46 @@ const CASES: GoldenCase[] = [
     name: 'get_knowledge_cards',
     fixture: 'get_knowledge_cards__article_id-1005.json',
     run: () => getKnowledgeCards(1005),
+  },
+  {
+    name: 'story_book_detail',
+    fixture: 'get_book_info__book_id-101.json',
+    run: () => getStoryBookDetail(101),
+  },
+  {
+    name: 'story_versions',
+    fixture: 'interactive_story__version_list__book_id-201.json',
+    run: () => getStoryVersions(201),
+  },
+  {
+    name: 'story_path_detail',
+    fixture: 'interactive_story__path_detail__book_id-201.json',
+    run: () => getStoryPathDetail(3001, 1),
+  },
+  {
+    name: 'story_run_state',
+    fixture: 'interactive_story__current_run_state__book_id-201.json',
+    run: () => getStoryRunState(201, 1),
+  },
+  {
+    name: 'story_capacities',
+    fixture: 'interactive_story__book_capacities__book_id-201.json',
+    run: () => getStoryCapacities(201, 1),
+  },
+  {
+    name: 'story_tasks',
+    fixture: 'interactive_story__book_tasks__book_id-201.json',
+    run: () => getStoryTasks(201, 1),
+  },
+  {
+    name: 'story_article',
+    fixture: 'get_article_data__article_id-3001.json',
+    run: () => getStoryArticle(3001),
+  },
+  {
+    name: 'story_summary',
+    fixture: 'interactive_story__summary__article_id-3001.json',
+    run: () => getStorySummary(3001, 2),
   },
 ]
 

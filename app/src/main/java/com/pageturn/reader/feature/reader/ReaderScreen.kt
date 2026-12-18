@@ -85,6 +85,7 @@ import com.pageturn.reader.data.model.ArticleWord
 import com.pageturn.reader.data.model.KnowledgeCard
 import com.pageturn.reader.data.model.NoteItem
 import com.pageturn.reader.data.model.WordDictResult
+import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.Empty
 import com.pageturn.reader.designsystem.components.ErrorView
@@ -176,6 +177,7 @@ fun ReaderScreen(
     val quizSubmitted by vm.quizSubmitted.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
 
+    SystemBarAppearance(lightIcons = settings.darkMode)
     val palette = paletteFor(settings.darkMode)
     val article = (articleState as? QueryState.Success)?.data
 

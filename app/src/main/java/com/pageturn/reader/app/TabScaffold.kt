@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.pageturn.reader.R
+import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 
 enum class MainTab(val label: String, @DrawableRes val icon: Int) {
@@ -42,6 +43,7 @@ fun TabScaffold(
     onTabClick: (MainTab) -> Unit,
     content: @Composable () -> Unit,
 ) {
+    SystemBarAppearance(lightIcons = false)
     Column(modifier = Modifier.fillMaxSize().background(Tokens.Bg)) {
         Box(
             modifier = Modifier

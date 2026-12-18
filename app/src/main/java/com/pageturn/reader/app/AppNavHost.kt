@@ -19,12 +19,15 @@ import com.pageturn.reader.feature.home.HomeTab
 import com.pageturn.reader.feature.homeStory.HomeStoryScreen
 import com.pageturn.reader.feature.mine.MineScreen
 import com.pageturn.reader.feature.reader.ReaderScreen
+import com.pageturn.reader.feature.story.StoryCatalogueScreen
+import com.pageturn.reader.feature.story.StoryStageScreen
 import com.pageturn.reader.feature.wordbook.WordbookScreen
 
 /** 当前已实现的原生路由；未实现的页面走 v2 网页兜底（§4.3 第 3 条）。 */
 fun isRouteImplemented(route: AppRoute): Boolean = when (route) {
     Recommend, HomeStory, Bookshelf, Mine -> true
     is Reader, WordsBook -> true
+    is StoryCatalogue, is StoryStage -> true
     else -> false
 }
 
@@ -94,6 +97,30 @@ fun ReaderRoot(startHash: String?) {
             WordbookScreen(
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
+            )
+        }
+        composable<StoryCatalogue> { entry ->
+            val route = entry.toRoute<StoryCatalogue>()
+            StoryCatalogueScreen(
+                bookId = route.bookId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+            )
+        }
+        composable<StoryStage> { entry ->
+            val route = entry.toRoute<StoryStage>()
+            StoryStageScreen(
+                articleId = route.articleId,
+                bookIdParam = route.bookId,
+                pageIdParam = route.pageId,
+                onBack = { handleBack(navController) },
+                onNavigate = { navigate(it) },
+                onGoCatalogue = { bookId ->
+                    navController.navigate(StoryCatalogue(bookId)) {
+                        popUpTo<StoryStage> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
     }

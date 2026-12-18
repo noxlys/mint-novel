@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.story
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +121,11 @@ fun StoryStageScreen(
     val apiBase = graph.prefs.apiBase()
     val inSummary = (articleState as? QueryState.Success)?.data?.let { engineState.showSummary } == true
     SystemBarAppearance()
+
+    // 系统返回键与页面左上返回保持一致：总结页回目录，其余回上一页/兜底 HomeStory
+    BackHandler {
+        if (inSummary) onGoCatalogue(bookId) else onBack()
+    }
 
     // 触发 run-state 查询（与 React 版请求一致）
     runState.hashCode()

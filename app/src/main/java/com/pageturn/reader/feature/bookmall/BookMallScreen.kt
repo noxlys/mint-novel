@@ -42,6 +42,7 @@ import com.pageturn.reader.app.LocalAppGraph
 import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.model.BookBrief
 import com.pageturn.reader.data.model.BookPackageBrief
+import com.pageturn.reader.designsystem.AppTightTextStyle
 import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.BookCover
@@ -253,10 +254,12 @@ private fun BookGridCard(book: BookBrief, modifier: Modifier = Modifier, onClick
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = book.titleCn.ifEmpty { book.title },
-            color = Tokens.Text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 18.9.sp,
+            style = AppTightTextStyle.copy(
+                color = Tokens.Text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.9.sp,
+            ),
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(

@@ -54,30 +54,43 @@
 - **返回兜底**：`handleBack` 支持按页面指定兜底目标；目录页 / stage / 结局页兜底改为 `HomeStory`，深链进入互动小说页面时移除起始 `Recommend`（等价 React 无历史记录时 replace 到 `/free-read/interactive-fiction`），已实测深链进入 stage/catalogue/ending 后返回均落到「互动小说」tab。
 - 未改动：`JsonExt` 的 `jsNumber/jsString` 边缘语义（低优先级，暂未需要）。
 
+## 复查修复（2026-12-19 第三轮）
+
+- **深链系统返回键**：`StoryStageScreen`、`StoryCatalogueScreen` 增加 `BackHandler`，与页面左上返回完全一致（stage 结局/普通页回上一页或兜底 HomeStory，summary  page 按左上按钮语义回目录；catalogue 回上一页/兜底 HomeStory）。已实测：
+  - 深链 stage → 系统返回键（`input keyevent 4`）→ HomeStory（「互动小说」tab，截图与左上返回 100% 一致）；
+  - 深链 catalogue → 系统返回键 → HomeStory；
+  - 普通路径：首页 → 互动小说 tab → 目录 → stage，系统返回 stage 回目录、再返回回 HomeStory。
+- **残留纵向偏移收口**：
+  - 根因一：`NavBar` 的 CSS `.bar` 是 `box-sizing:border-box; height:44px`（含底部 1px 边框），原生原为 `Row 44dp + 1dp border = 45dp`；改为 `Row 43dp + 1dp border = 44dp`，所有带 NavBar 的页面顶部内容上移 1 设计 px（约 1.1 CSS px）。
+  - 根因二：CSS `line-height` 小于字体自然行高（约 1.45em）的紧行高标题，Compose `Trim.None` 的行盒不会收缩到指定 lineHeight；`BookDetail` 标题（20/26）、`BookMall` 卡片标题（14/18.9）改用 `AppTightTextStyle`（Trim.Both），卡片高度与 CSS 对齐。
+  - 复查剩余纵向偏移（web/native 同模板匹配，单位设备 px）：bookdetail 顶部 0、下方区块 1–2；bookmall 顶部 0、首行卡片 1、次行卡片 4（单卡仍高约 3px≈1.1 CSS px）；search 1–3；myfile 1–6（含衬线等级数字与累计行盒）；reader 0–4。已逐项核对 CSS padding/margin（bookdetail header 16 / section 14+16、bookmall filters 12/16/4 + body 12/16 + card 12/gap10、myfile body gap12 + card16 + row 11、search body 12/12 + card12/gap10）与原生一致，剩余差异来自 Compose 字体基线/行盒取整与 WebView 的渲染差异，不再继续用 padding 补偿。
+
 ## 17 路由视觉对照（release 包 vs web 模式）
 
 **方法**：同一份 release APK 安装到 `Pixel_API_36`（1080×2400），`MainActivity --es start_hash` 跑原生、`ReaderActivity --es ui web` 跑同一 APK 内置的 React v2；同一本地后端（`http://10.0.2.2:8787`）与同一路由逐页截图，裁掉顶部 66px 状态栏后，统计 RGB 任一通道差值 > 30 的像素占比。
 
 | 路由 | 审查时（b55308c） | 本次（2026-12-19） |
 |---|---:|---:|
-| stage | 24.9% | 1.5% |
-| home | 12.2% | 2.3% |
-| catalogue | 10.5% | 1.4% |
-| reader | 10.2% | 4.0% |
-| bookdetail | 8.3% | 4.9% |
-| myfile | 6.7% | 3.4% |
-| wordbook | 5.8% | 1.8% |
-| bookmall | 5.5% | 3.4% |
-| search | 3.2% | 1.1% |
-| daily | 3.0% | 1.6% |
-| setting | 2.8% | 1.6% |
-| mynotes | 2.1% | 0.9% |
-| mine | 1.5% | 1.2% |
-| bookshelf | 1.4% | 1.0% |
-| homestory | 1.4% | 0.7% |
-| myreadbooks | 1.2% | 1.0% |
-| bookgroup | 1.1% | 1.1% |
-| **17 路由均值** | **6.4%** | **1.95%** |
+| stage | 24.9% | 1.48% |
+| home | 12.2% | 2.34% |
+| catalogue | 10.5% | 1.45% |
+| reader | 10.2% | 4.79% |
+| bookdetail | 8.3% | 3.75% |
+| myfile | 6.7% | 2.74% |
+| wordbook | 5.8% | 1.55% |
+| bookmall | 5.5% | 2.59% |
+| search | 3.2% | 0.65% |
+| daily | 3.0% | 1.28% |
+| setting | 2.8% | 1.06% |
+| mynotes | 2.1% | 0.43% |
+| mine | 1.5% | 1.24% |
+| bookshelf | 1.4% | 1.05% |
+| homestory | 1.4% | 0.72% |
+| myreadbooks | 1.2% | 0.80% |
+| bookgroup | 1.1% | 0.99% |
+| **17 路由均值** | **6.4%** | **1.70%** |
+
+> 注：本轮最新截图使用同一测试后端状态（本地测试库中 article 1005 处于「已完成」状态，reader 底部显示完成区块，文字面积增大使该项占比高于上一轮 3.93%）。
 
 **剩余差异说明**：剩余 1–5% 的像素差主要来自字体渲染差异（WebView 平台字体与 Compose 加载系统 NotoSansCJK / 衬线回退的抗锯齿与字重观感不同）、若干页面约 2–3 CSS px 的纵向基线偏移，以及个别长句换行位置差异。数值上并不是「像素级完全一致」，但布局、字号、行高、间距、配色与状态已基本对齐 v2。
 

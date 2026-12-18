@@ -32,8 +32,9 @@ fun NavBar(
     right: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth().background(Tokens.Bg).statusBarsPadding()) {
+        // CSS .bar 是 border-box：height:44px 含底部 1px 边框，所以内容行高为 43dp
         Row(
-            modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(43.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(

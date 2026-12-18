@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.story
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,9 @@ fun StoryCatalogueScreen(
     val toast by vm.toast.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
     SystemBarAppearance()
+
+    // 系统返回键与左上返回一致（深链进入时兜底到 HomeStory，普通进入时 pop 回上一页）
+    BackHandler { onBack() }
 
     val book = (bookState as? QueryState.Success)?.data
     val versionsData = (versionsState as? QueryState.Success)?.data

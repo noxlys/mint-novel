@@ -47,6 +47,7 @@ import com.pageturn.reader.core.network.AssetUrls
 import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.model.BookComment
 import com.pageturn.reader.data.model.BookDetail
+import com.pageturn.reader.designsystem.AppTightTextStyle
 import com.pageturn.reader.designsystem.SystemBarAppearance
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.Empty
@@ -191,10 +192,12 @@ private fun BookDetailBody(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = book.titleCn.ifEmpty { book.title },
-                    color = Tokens.Text,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 26.sp,
+                    style = AppTightTextStyle.copy(
+                        color = Tokens.Text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 26.sp,
+                    ),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = book.title, color = Tokens.TextSecondary, fontSize = 13.sp)

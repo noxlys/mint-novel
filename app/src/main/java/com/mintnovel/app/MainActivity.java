@@ -285,6 +285,7 @@ public class MainActivity extends Activity {
                         + "<style id=\"mint-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
+                        + "[class*=\"_bottomNav_1gt4o_\"]{height:1.6rem!important}"
                         + "</style>"
                         + "<script>(function(){"
                         + "var re=/(会员|VIP|开通|续费|立即领取|立即开通|试用|买单本|去支付|确认支付|微信支付|支付宝|登录|注册|购买|支付|兑换码|带读营|实体书|书票|助教|客服|¥|优惠|折扣|特价)/i;"

@@ -1,8 +1,8 @@
-# 纸页阅读（PageTurn Reader）· 开源阅读客户端
+# 彗星阅读（Comet Reading）· 开源阅读客户端
 
-一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置「彗星英语 / 互动小说」H5 离线界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
+一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置离线 H5 阅读界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
 
-- 应用名：纸页阅读（`com.pageturn.reader`）
+- 应用名：彗星阅读（`com.pageturn.reader`）
 - Android 8.0+（minSdk 26），targetSdk 35，竖屏
 - 后端：零依赖 Node.js（需要 Node 22+，使用内置 `node:sqlite`）
 - 许可：[MIT](LICENSE)（原创代码）；H5 第三方素材说明见文末
@@ -31,7 +31,7 @@ mint-novel/
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/纸页阅读-0.0.1.apk     已构建 APK
+├── dist/彗星阅读-0.0.1.apk     已构建 APK
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -72,7 +72,7 @@ python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 - **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可：
 
   ```sh
-  adb install -r dist/纸页阅读-0.0.1.apk
+  adb install -r dist/彗星阅读-0.0.1.apk
   adb shell am start -n com.pageturn.reader/.ReaderActivity
   ```
 

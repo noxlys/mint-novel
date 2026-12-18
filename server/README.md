@@ -1,4 +1,4 @@
-# 纸页阅读自建后端（Node.js + SQLite）
+# 彗星阅读自建后端（Node.js + SQLite）
 
 零依赖 Node.js 服务（需要 Node 22+，使用了内置 `node:sqlite`），实现了 APK 内 H5 用到的核心接口。
 

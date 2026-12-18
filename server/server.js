@@ -495,7 +495,7 @@ function coverSvg(id) {
   ];
   const idx = Math.abs(Number(id) || 1) % palettes.length;
   const [c1, c2] = palettes[idx];
-  const title = meta ? meta.name_cn || meta.name : '纸页阅读';
+  const title = meta ? meta.name_cn || meta.name : '彗星阅读';
   const sub = meta ? meta.name || '' : '';
   const author = meta ? meta.author || '' : '';
   const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -1210,8 +1210,8 @@ function handleApi(pathname, query, req, body) {
       bczId: 10001,
       userId: 10001,
       user_id: 10001,
-      nickname: '纸页读者',
-      name: '纸页读者',
+      nickname: '彗星读者',
+      name: '彗星读者',
       wordLevel: getMintDailyLevel(),
       wordsLevel: getMintDailyLevel(),
       word_level: getMintDailyLevel(),      avatar: '/static/avatar.svg',
@@ -2028,6 +2028,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`PageTurn Reader self-hosted backend listening on http://${HOST}:${PORT}`);
+  console.log(`Comet Reading self-hosted backend listening on http://${HOST}:${PORT}`);
   console.log(`DB: ${DB_PATH}`);
 });

@@ -2,13 +2,14 @@ package com.mintnovel.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
+import android.app.Dialog;
 import android.content.ClipData;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,7 +19,9 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -30,6 +33,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -44,6 +49,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -520,6 +526,36 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private void styleUpdateDialogWindow(Dialog dialog, float widthRatio) {
+        Window window = dialog.getWindow();
+        if (window == null) {
+            return;
+        }
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        window.setDimAmount(0.55f);
+    }
+
+    private void resizeUpdateDialogWindow(Dialog dialog, float widthRatio) {
+        Window window = dialog.getWindow();
+        if (window == null) {
+            return;
+        }
+        int width = (int) (getResources().getDisplayMetrics().widthPixels * widthRatio);
+        window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private String formatUpdateBytes(long bytes) {
+        if (bytes <= 0) {
+            return "0 MB";
+        }
+        double mb = bytes / 1048576.0;
+        if (mb >= 1.0) {
+            return String.format(Locale.US, "%.1f MB", mb);
+        }
+        return String.format(Locale.US, "%.0f KB", bytes / 1024.0);
+    }
+
     private void showUpdateDialog(final long remoteCode, final String remoteName, final String notes,
                                   final String apkUrl, final long expectedSize) {
         if (isFinishing() || updateDialogShowing || updateDownloading) {
@@ -528,43 +564,93 @@ public class MainActivity extends Activity {
         promptedVersionCode = remoteCode;
         updateDialogShowing = true;
         String message = notes == null || notes.trim().isEmpty() ? "发现新版本，是否立即更新？" : notes.trim();
-        new AlertDialog.Builder(this)
-                .setTitle("发现新版本 " + remoteName)
-                .setMessage(message)
-                .setPositiveButton("立即更新", new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        updateDialogShowing = false;
-                        updateDownloading = true;
-                        downloadAndInstall(apkUrl, expectedSize);
-                    }
-                })
-                .setNegativeButton("稍后", new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        dismissedVersionCode = remoteCode;
-                        promptedVersionCode = remoteCode;
-                        updateDialogShowing = false;
-                    }
-                })
-                .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
-                    @Override
-                    public void onCancel(android.content.DialogInterface dialog) {
-                        dismissedVersionCode = remoteCode;
-                        promptedVersionCode = remoteCode;
-                        updateDialogShowing = false;
-                    }
-                })
-                .show();
+
+        final Dialog dialog = new Dialog(this);
+        View content = getLayoutInflater().inflate(R.layout.dialog_update, null);
+        dialog.setContentView(content);
+        dialog.setCancelable(true);
+        styleUpdateDialogWindow(dialog, 0.88f);
+
+        TextView versionView = content.findViewById(R.id.update_version);
+        TextView currentView = content.findViewById(R.id.update_current_version);
+        final TextView notesView = content.findViewById(R.id.update_notes);
+        final ScrollView notesScroll = content.findViewById(R.id.update_notes_scroll);
+        View laterButton = content.findViewById(R.id.update_later);
+        View updateButton = content.findViewById(R.id.update_now);
+
+        versionView.setText("新版本 v" + remoteName);
+        String currentVersion = appVersionName();
+        if (currentVersion != null && !currentVersion.trim().isEmpty()) {
+            currentView.setText("当前版本 v" + currentVersion);
+        } else {
+            currentView.setVisibility(View.GONE);
+        }
+        notesView.setText(message);
+
+        notesScroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                notesScroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                int maxHeight = dp(150);
+                if (notesScroll.getHeight() > maxHeight) {
+                    ViewGroup.LayoutParams lp = notesScroll.getLayoutParams();
+                    lp.height = maxHeight;
+                    notesScroll.setLayoutParams(lp);
+                }
+            }
+        });
+
+        dialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override
+            public void onCancel(DialogInterface dialogInterface) {
+                dismissedVersionCode = remoteCode;
+                promptedVersionCode = remoteCode;
+                updateDialogShowing = false;
+            }
+        });
+        laterButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dismissedVersionCode = remoteCode;
+                promptedVersionCode = remoteCode;
+                updateDialogShowing = false;
+                dialog.dismiss();
+            }
+        });
+        updateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                updateDialogShowing = false;
+                updateDownloading = true;
+                dialog.dismiss();
+                downloadAndInstall(apkUrl, expectedSize, remoteName);
+            }
+        });
+
+        dialog.show();
+        resizeUpdateDialogWindow(dialog, 0.88f);
     }
 
-    private void downloadAndInstall(final String apkUrl, final long expectedSize) {
-        final ProgressDialog progress = new ProgressDialog(this);
-        progress.setMessage("正在下载更新...");
-        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-        progress.setIndeterminate(true);
+    private void downloadAndInstall(final String apkUrl, final long expectedSize, final String remoteName) {
+        final Dialog progress = new Dialog(this);
+        View content = getLayoutInflater().inflate(R.layout.dialog_update_progress, null);
+        progress.setContentView(content);
         progress.setCancelable(false);
+        styleUpdateDialogWindow(progress, 0.82f);
+
+        TextView versionView = content.findViewById(R.id.progress_version);
+        final ProgressBar bar = content.findViewById(R.id.progress_bar);
+        final TextView percent = content.findViewById(R.id.progress_percent);
+        final TextView sizeText = content.findViewById(R.id.progress_size);
+
+        versionView.setText(remoteName == null || remoteName.trim().isEmpty() ? "薄荷小说" : "v" + remoteName);
+        bar.setIndeterminate(false);
+        bar.setMax(100);
+        bar.setProgress(0);
+
         progress.show();
+        resizeUpdateDialogWindow(progress, 0.82f);
+
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -580,7 +666,10 @@ public class MainActivity extends Activity {
                     if (conn.getResponseCode() != 200) {
                         throw new IOException("HTTP " + conn.getResponseCode());
                     }
-                    int total = conn.getContentLength();
+                    long total = conn.getContentLength();
+                    if (total <= 0 && expectedSize > 0) {
+                        total = expectedSize;
+                    }
                     File dir = new File(getCacheDir(), "update");
                     if (!dir.exists()) {
                         dir.mkdirs();
@@ -595,20 +684,24 @@ public class MainActivity extends Activity {
                     while ((n = in.read(buffer)) != -1) {
                         out.write(buffer, 0, n);
                         read += n;
-                        if (total > 0) {
-                            long now = System.currentTimeMillis();
-                            if (now - lastTick > 200 || read == total) {
-                                lastTick = now;
-                                final int pct = (int) Math.min(100, read * 100 / total);
-                                runOnUiThread(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        progress.setIndeterminate(false);
-                                        progress.setMax(100);
-                                        progress.setProgress(pct);
+                        long now = System.currentTimeMillis();
+                        if (now - lastTick > 200 || (total > 0 && read >= total)) {
+                            lastTick = now;
+                            final int pct = total > 0 ? (int) Math.min(100, read * 100 / total) : 0;
+                            final long currentRead = read;
+                            final long currentTotal = total;
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    bar.setProgress(pct, true);
+                                    percent.setText(pct + "%");
+                                    if (currentTotal > 0) {
+                                        sizeText.setText(formatUpdateBytes(currentRead) + " / " + formatUpdateBytes(currentTotal));
+                                    } else {
+                                        sizeText.setText("已下载 " + formatUpdateBytes(currentRead));
                                     }
-                                });
-                            }
+                                }
+                            });
                         }
                     }
                     out.flush();

@@ -495,7 +495,7 @@ function coverSvg(id) {
   ];
   const idx = Math.abs(Number(id) || 1) % palettes.length;
   const [c1, c2] = palettes[idx];
-  const title = meta ? meta.name_cn || meta.name : '彗星阅读';
+  const title = meta ? meta.name_cn || meta.name : '彗星英语';
   const sub = meta ? meta.name || '' : '';
   const author = meta ? meta.author || '' : '';
   const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -2028,6 +2028,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Comet Reading self-hosted backend listening on http://${HOST}:${PORT}`);
+  console.log(`Comet English self-hosted backend listening on http://${HOST}:${PORT}`);
   console.log(`DB: ${DB_PATH}`);
 });

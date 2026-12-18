@@ -476,15 +476,16 @@ function filterCorpusBooks(books, tags, grades) {
 function packageData(pack, req) {
   const data = { ...pack };
   data.desc = data.desc || data.detail || data.subtitle || '';
-  data.books = (data.books || []).map((item) => {
-    const actual = getBookMeta(item.book_id) || {};
-    return absolutize({ ...item,
+  data.books = (data.books || []).flatMap((item) => {
+    const actual = getBookMeta(item.book_id);
+    if (!actual || actual.readable === false) return [];
+    return [absolutize({ ...item,
       book_id: item.book_id, book_version_id: item.book_version_id || actual.book_version_id || item.book_id,
       name: item.name || actual.name, name_cn: item.name_cn || actual.name_cn,
       reading_mode: Number(item.reading_mode || actual.reading_mode || 0),
       tags: item.tags || actual.tags || [], option_tags: item.option_tags || actual.option_tags || actual.optionTags || [],
-      status: actual.status, readable: actual.readable,
-    }, baseUrl(req));
+      status: actual.status, readable: true,
+    }, baseUrl(req))];
   });
   return absolutize(data, baseUrl(req));
 }
@@ -534,9 +535,10 @@ function handleCorpusApi(api, query, req, body) {
   if (api === 'get_book_packages') {
     const size = Math.min(100, Math.max(1, Number(query.get('page_size') || 10)));
     const page = Math.max(1, Number(query.get('page') || 1));
-    const total = db.prepare('SELECT COUNT(*) AS n FROM packages').get().n;
-    const rows = db.prepare('SELECT data FROM packages ORDER BY sort_order LIMIT ? OFFSET ?').all(size, (page - 1) * size);
-    return ok({ page_items: rows.map((r) => packageData(JSON.parse(r.data), req)), page_over: page * size >= total, cur_page: page });
+    const rows = db.prepare('SELECT data FROM packages ORDER BY sort_order').all();
+    const all = rows.map((r) => packageData(JSON.parse(r.data), req)).filter((p) => (p.books || []).length > 0);
+    const start = (page - 1) * size;
+    return ok({ page_items: all.slice(start, start + size), page_over: start + size >= all.length, cur_page: page, total: all.length });
   }
   if (api === 'get_book_package_info') {
     const id = Number(query.get('book_package_id') || query.get('pack_id') || 0);
@@ -557,9 +559,13 @@ function handleCorpusApi(api, query, req, body) {
   if (api === 'get_book_article') {
     const bookId = Number(query.get('book_id'));
     const chapter = Number(query.get('chapter') || 1);
-    const row = db.prepare('SELECT id FROM articles WHERE book_id = ? AND chapter = ? ORDER BY id LIMIT 1').get(bookId, chapter);
+    let row = db.prepare('SELECT id FROM articles WHERE book_id = ? AND chapter = ? ORDER BY id LIMIT 1').get(bookId, chapter);
+    if (!row) row = db.prepare('SELECT id FROM articles WHERE book_id = ? ORDER BY chapter, id LIMIT 1 OFFSET ?').get(bookId, Math.max(chapter - 1, 0));
     if (!row) return fail(404, 'chapter not found');
     return ok(getArticlePublic(row.id, req));
+  }
+  if (api === 'user_books/book_comments') {
+    return ok({ book_comments: [], top_comment_count: 0 });
   }
   if (api === 'get_tags' || api === 'get_book_mall_tags') {
     const all = [...new Set(books.flatMap((b) => [...(b.tags || []), ...(b.option_tags || [])]))].sort((a, b) => a.localeCompare(b, 'zh-CN'));
@@ -645,7 +651,7 @@ function handleCorpusApi(api, query, req, body) {
     if (advId === '41') return ok([{elementId:'home_novel',elementTitle:'编辑推荐',order:1,templateId:'div_novel'},{elementId:'home_rank',elementTitle:'本月热读榜',order:2,templateId:'div_rank'},{elementId:'home_free',elementTitle:'今日限免',order:3,templateId:'div_freelimit'},{elementId:'home_quote',elementTitle:'金句日历',order:4,templateId:'div_higsentence'}].map((x)=>({material:JSON.stringify(x)})));
     if (advId === '49') {
       const interactive = books.filter((b) => Number(b.reading_mode) === 1);
-      const packs = db.prepare('SELECT data FROM packages ORDER BY sort_order').all().map((r) => JSON.parse(r.data)).filter((p) => (p.books||[]).some((b) => Number(b.reading_mode) === 1));
+      const packs = db.prepare('SELECT data FROM packages ORDER BY sort_order').all().map((r) => packageData(JSON.parse(r.data), req)).filter((p) => (p.books||[]).some((b) => Number(b.reading_mode) === 1));
       const sections = [];
       if (packs.length) sections.push({materialId:1,materialVersion:1,material:JSON.stringify({elementId:'interactive_bookList_model',elementTitle:'互动小说书单',elementSubTitle:'选择改变故事',order:1,extra:packs.slice(0,8).map((p)=>({id:p.pack_id,title:p.name,subtitle:p.editor_note||''}))})});
       if (interactive.length) sections.push({materialId:2,materialVersion:1,material:JSON.stringify({elementId:'interactive_latest_model',elementTitle:'最新上架',order:2,ids:interactive.slice(0,5).map((b)=>b.book_id),image:interactive[0].cover_img})});

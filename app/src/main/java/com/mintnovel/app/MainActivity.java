@@ -316,6 +316,7 @@ public class MainActivity extends Activity {
                         + MINT_NATIVE_SHIM_SCRIPT
                         + "<style id=\"mint-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
+                        + "button[class*=\"_buyButton_\"]{display:block!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
                         + "[class*=\"_bottomNav_1gt4o_\"]{height:1.6rem!important}"
                         + "</style>"

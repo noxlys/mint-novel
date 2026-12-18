@@ -1,4 +1,4 @@
-# 薄荷小说自建后端（Node.js + SQLite）
+# 纸页阅读自建后端（Node.js + SQLite）
 
 零依赖 Node.js 服务（需要 Node 22+，使用了内置 `node:sqlite`），实现了 APK 内 H5 用到的核心接口。
 
@@ -7,11 +7,11 @@
 ```sh
 cd server
 node server.js
-# 默认监听 0.0.0.0:8787，数据库 server/mint.db
-# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./mint.db
+# 默认监听 0.0.0.0:8787，数据库 server/reader.db
+# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./reader.db
 ```
 
-重置数据：删除 `server/mint.db` 后重启即可重新灌入示例书籍与互动小说。
+重置数据：删除 `server/reader.db` 后重启即可重新灌入示例书籍与互动小说。
 
 ## 模拟器 / 真机连接
 
@@ -19,10 +19,10 @@ node server.js
 - 真机（同一局域网）：把后端跑在电脑上，然后指定地址启动一次 APK（会记住）：
 
 ```sh
-adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787
+adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
 ```
 
-也可以在已 root/可调试设备上修改 `SharedPreferences`（`mint.xml` 的 `api_base`）。
+也可以在已 root/可调试设备上修改 `SharedPreferences`（`reader.xml` 的 `api_base`）。
 
 ## 已实现接口（统一信封 `{code:1,data:...}`）
 

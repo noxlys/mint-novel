@@ -3,5 +3,5 @@ build/
 app/build/
 local.properties
 .DS_Store
-server/mint.db
+server/reader.db
 *.keystore

@@ -1,8 +1,8 @@
-# Mint Novel（薄荷小说）· 开源阅读客户端
+# 纸页阅读（PageTurn Reader）· 开源阅读客户端
 
 一个**无需登录、无 VIP、无内购、无广告**的 Android 阅读应用：内置「薄荷阅读 / 互动小说」H5 离线界面，配合自建的 Node.js + SQLite 后端提供书籍、文章阅读、单词本、笔记、书架和互动小说功能。
 
-- 应用名：薄荷小说（`com.mintnovel.app`）
+- 应用名：纸页阅读（`com.pageturn.reader`）
 - Android 8.0+（minSdk 26），targetSdk 35，竖屏
 - 后端：零依赖 Node.js（需要 Node 22+，使用内置 `node:sqlite`）
 - 许可：[MIT](LICENSE)（原创代码）；H5 第三方素材说明见文末
@@ -25,12 +25,12 @@ mint-novel/
 │   └── src/main/
 │       ├── java/.../MainActivity.java
 │       ├── res/               图标、主题、字符串
-│       └── assets/web/        内置 H5 离线包（481 个文件）
+│       └── assets/web/        内置 H5 离线包（518 个文件）
 ├── server/                    自建后端（Node.js + SQLite）
 │   ├── server.js              全部接口实现
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/薄荷小说-1.0.0.apk     已构建 APK
+├── dist/纸页阅读-1.0.0.apk     已构建 APK
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -53,14 +53,14 @@ node server.js
 - **模拟器**：APK 默认连 `http://10.0.2.2:8787`（宿主机 `127.0.0.1:8787`），直接安装启动即可：
 
   ```sh
-  adb install -r dist/薄荷小说-1.0.0.apk
-  adb shell am start -n com.mintnovel.app/.MainActivity
+  adb install -r dist/纸页阅读-1.0.0.apk
+  adb shell am start -n com.pageturn.reader/.ReaderActivity
   ```
 
 - **真机（同一局域网）**：把后端跑在电脑上，指定后端地址启动一次（会持久化记住）：
 
   ```sh
-  adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787
+  adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
   ```
 
 ### 3. 自行构建 APK

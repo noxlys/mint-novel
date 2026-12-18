@@ -8,7 +8,7 @@ const { buildBooks, buildStory } = require('./seed');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'mint.db');
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'reader.db');
 
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
@@ -63,7 +63,7 @@ const STORY_META = {
     name: 'The Lantern Keeper',
     name_cn: '守灯人',
     author: '原创',
-    author_en: 'Mint Original',
+    author_en: 'Reader Original',
     nationality: '中国',
     grade: 500,
     grade_show_name: '中阶',
@@ -406,7 +406,7 @@ function coverSvg(id) {
   ];
   const idx = Math.abs(Number(id) || 1) % palettes.length;
   const [c1, c2] = palettes[idx];
-  const title = meta ? meta.name_cn || meta.name : 'Mint Novel';
+  const title = meta ? meta.name_cn || meta.name : '纸页阅读';
   const sub = meta ? meta.name || '' : '';
   const author = meta ? meta.author || '' : '';
   const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -420,7 +420,7 @@ function coverSvg(id) {
   <rect width="600" height="820" fill="url(#g)"/>
   <circle cx="520" cy="120" r="180" fill="#ffffff" opacity="0.10"/>
   <circle cx="70" cy="720" r="140" fill="#000000" opacity="0.08"/>
-  <text x="300" y="130" text-anchor="middle" font-family="'PingFang SC','Noto Sans SC',sans-serif" font-size="24" letter-spacing="4" fill="#ffffff" opacity="0.75">MINT NOVEL</text>
+  <text x="300" y="130" text-anchor="middle" font-family="'PingFang SC','Noto Sans SC',sans-serif" font-size="24" letter-spacing="4" fill="#ffffff" opacity="0.75">PAGE TURN READER</text>
   <text x="300" y="430" text-anchor="middle" font-family="'PingFang SC','Noto Sans SC',sans-serif" font-size="58" font-weight="700" fill="#ffffff">${esc(title)}</text>
   <text x="300" y="500" text-anchor="middle" font-family="Georgia,serif" font-size="28" fill="#ffffff" opacity="0.88">${esc(sub)}</text>
   <text x="300" y="740" text-anchor="middle" font-family="'PingFang SC','Noto Sans SC',sans-serif" font-size="24" fill="#ffffff" opacity="0.8">${esc(author)}</text>
@@ -519,8 +519,8 @@ function handleApi(pathname, query, req, body) {
       bczId: 10001,
       userId: 10001,
       user_id: 10001,
-      nickname: 'Mint Reader',
-      name: '薄荷读者',
+      nickname: '纸页读者',
+      name: '纸页读者',
       wordLevel: 'L3',
       wordsLevel: 'L3',
       word_level: 'L3',
@@ -1255,6 +1255,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Mint Novel self-hosted backend listening on http://${HOST}:${PORT}`);
+  console.log(`PageTurn Reader self-hosted backend listening on http://${HOST}:${PORT}`);
   console.log(`DB: ${DB_PATH}`);
 });

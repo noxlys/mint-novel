@@ -1,4 +1,4 @@
-package com.mintnovel.app;
+package com.pageturn.reader;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -52,7 +52,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class MainActivity extends Activity {
+public class ReaderActivity extends Activity {
 
     private static final String START_URL = "https://reading.baicizhan.com/h5/moon-reading.html";
     private static final String DEFAULT_API_BASE = "http://193.112.22.24:8787";
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private static final String LOCAL_HOST = "reading.baicizhan.com";
     private static final String CDN_HOST = "ali.bczcdn.com";
     private static final String CDN_ASSET_PREFIX = "/moon-reading/assets/";
-    private static final String MINT_FONT_PREFIX = "/mint-reading/yzy/";
+    private static final String FONT_PREFIX = "/mint-reading/yzy/";
     private static final String MINT_NATIVE_SHIM_SCRIPT = """
             <script>(function(){
               try{var ua=navigator.userAgent||'';Object.defineProperty(navigator,'userAgent',{get:function(){return ua+' bcz_ma_android_ireading/7990000';},configurable:true});}catch(e){}
@@ -83,7 +83,6 @@ public class MainActivity extends Activity {
               if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}
             })();</script>
             """;
-
     private WebView webView;
     private ProgressBar progressBar;
     private String apiBase;
@@ -106,9 +105,9 @@ public class MainActivity extends Activity {
         String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
         if (fromIntent != null && !fromIntent.trim().isEmpty()) {
             apiBase = fromIntent.trim();
-            getSharedPreferences("mint", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
+            getSharedPreferences("reader", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
         } else {
-            android.content.SharedPreferences prefs = getSharedPreferences("mint", MODE_PRIVATE);
+            android.content.SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
             apiBase = prefs.getString("api_base", DEFAULT_API_BASE);
             if (LEGACY_API_BASE.equals(apiBase)) {
                 apiBase = DEFAULT_API_BASE;
@@ -182,9 +181,9 @@ public class MainActivity extends Activity {
 
         WebView.setWebContentsDebuggingEnabled(true);
 
-        webView.addJavascriptInterface(new OfflineBridge(), "MintNovel");
+        webView.addJavascriptInterface(new LocalSiteBridge(), "ReaderBridge");
         webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new MintWebViewClient());
+        webView.setWebViewClient(new AssetClient());
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -209,7 +208,7 @@ public class MainActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private class MintWebViewClient extends WebViewClient {
+    private class AssetClient extends WebViewClient {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -222,7 +221,7 @@ public class MainActivity extends Activity {
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                 startActivity(intent);
             } catch (Exception ignored) {
-                // Ignore unsupported schemes such as bcz://, weixin://, etc.
+                // Ignore unsupported external schemes
             }
             return true;
         }
@@ -277,8 +276,8 @@ public class MainActivity extends Activity {
                     String rel = "assets/" + path.substring(CDN_ASSET_PREFIX.length());
                     return serveAsset(rel, false);
                 }
-                if (path.startsWith(MINT_FONT_PREFIX)) {
-                    String rel = "assets/fonts/" + path.substring(MINT_FONT_PREFIX.length());
+                if (path.startsWith(FONT_PREFIX)) {
+                    String rel = "assets/fonts/" + path.substring(FONT_PREFIX.length());
                     return serveAsset(rel, false);
                 }
                 if (path.startsWith("//")) {
@@ -311,10 +310,10 @@ public class MainActivity extends Activity {
                 byte[] raw = readAllBytes(stream);
                 stream.close();
                 String page = new String(raw, StandardCharsets.UTF_8);
-                String inject = "<script>window.__MINT_API_BASE__=" + jsString(apiBase)
+                String inject = "<script>window.__READER_API_BASE__=" + jsString(apiBase)
                         + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>"
                         + MINT_NATIVE_SHIM_SCRIPT
-                        + "<style id=\"mint-clean-style\">"
+                        + "<style id=\"reader-clean-style\">"
                         + "[class*=\"vip\" i],[class*=\"membership\" i],[class*=\"purchase\" i],[class*=\"payAlert\" i],[class*=\"paywall\" i],[class*=\"groupBuy\" i],[class*=\"tryVip\" i],[class*=\"login\" i],[class*=\"Login\" i],[class*=\"price\" i],.custom-bottom-bar{display:none!important}"
                         + "button[class*=\"_buyButton_\"]{display:block!important}"
                         + "[class*=\"_headerBar_lase1_\"]{transform:none!important}"
@@ -323,7 +322,7 @@ public class MainActivity extends Activity {
                         + "<script>(function(){"
                         + "var re=/(会员|VIP|开通|续费|立即领取|立即开通|试用|买单本|去支付|确认支付|微信支付|支付宝|登录|注册|购买|支付|兑换码|带读营|实体书|书票|助教|客服|¥|优惠|折扣|特价)/i;"
                         + "function clean(){try{var all=document.querySelectorAll('body *');for(var i=0;i<all.length;i++){var el=all[i];if(el.children.length>0)continue;var t=(el.textContent||'').trim();if(!t||t.length>40)continue;if(re.test(t)){var box=el.closest('button,a,[role=\"tab\"],[class*=\"banner\" i],[class*=\"vip\" i],[class*=\"member\" i],[class*=\"purchase\" i],[class*=\"pay\" i],[class*=\"bar\" i],[class*=\"tab\" i],[class*=\"menu\" i]');(box||el).style.setProperty('display','none','important');}}}catch(e){}}"
-                        + "function start(){clean();try{new MutationObserver(function(){if(window.__mintCleanPending)return;window.__mintCleanPending=true;setTimeout(function(){window.__mintCleanPending=false;clean();},150);}).observe(document.body,{childList:true,subtree:true});}catch(e){}setTimeout(clean,600);setTimeout(clean,1800);setTimeout(clean,3500);}"
+                        + "function start(){clean();try{new MutationObserver(function(){if(window.__readerCleanPending)return;window.__readerCleanPending=true;setTimeout(function(){window.__readerCleanPending=false;clean();},150);}).observe(document.body,{childList:true,subtree:true});}catch(e){}setTimeout(clean,600);setTimeout(clean,1800);setTimeout(clean,3500);}"
                         + "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}"
                         + "})();</script>"
                         + BACK_BUTTON_SCRIPT;
@@ -445,11 +444,11 @@ public class MainActivity extends Activity {
                 + "button{border:0;background:#00b4aa;color:#fff;font-size:15px;padding:11px 28px;border-radius:999px}"
                 + "</style></head><body><div class='box'><div class='logo'>M</div>"
                 + "<h1>网络不可用</h1><p>请检查网络连接后重试</p>"
-                + "<button onclick='MintNovel.retry()'>重新加载</button></div></body></html>";
+                + "<button onclick='ReaderBridge.retry()'>重新加载</button></div></body></html>";
         webView.loadDataWithBaseURL(START_URL, html, "text/html", "utf-8", null);
     }
 
-    private class OfflineBridge {
+    private class LocalSiteBridge {
         @JavascriptInterface
         public void retry() {
             runOnUiThread(new Runnable() {
@@ -754,7 +753,7 @@ public class MainActivity extends Activity {
                             updateDownloading = false;
                             promptedVersionCode = 0L;
                             progress.dismiss();
-                            Toast.makeText(MainActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                            Toast.makeText(ReaderActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
                 }

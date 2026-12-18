@@ -1,4 +1,4 @@
-// Seed data for the self-hosted Mint Novel backend.
+// Seed data for the self-hosted PageTurn Reader backend.
 // All texts are short original/adapted public-domain excerpts written for demo purposes.
 
 const EXAM_MAP = {

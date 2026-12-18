@@ -1,4 +1,4 @@
-# 薄荷小说自建后端（Node.js + SQLite）
+# 纸页阅读自建后端（Node.js + SQLite）
 
 零依赖 Node.js 服务（需要 Node 22+，使用了内置 `node:sqlite`），实现了 APK 内 H5 用到的核心接口。
 
@@ -7,8 +7,8 @@
 ```sh
 cd server
 node server.js
-# 默认监听 0.0.0.0:8787，数据库 server/mint.db
-# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./mint.db
+# 默认监听 0.0.0.0:8787，数据库 server/reader.db
+# 可选环境变量：PORT=8787 HOST=0.0.0.0 DB_PATH=./reader.db
 ```
 
 ## 导入完整语料
@@ -17,7 +17,7 @@ node server.js
 
 ```sh
 cd server
-python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./mint.db
+python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db ./reader.db
 ```
 
 导入包含 950 本书籍元数据、836 本可读书、8,575 篇章节、325 个书单和关联知识卡。锁定书保留元数据，但不出现在书城/阅读列表中。重复运行可安全更新语料。
@@ -28,9 +28,9 @@ python3 import_corpus.py /path/to/百词斩薄荷阅读全库_20261217.zip --db 
 
 ```sh
 cd server
-python3 import_dict.py --db ./mint.db --ecdict /path/to/ecdict.csv
+python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 # 只从已导入语料提取词汇/词组释义：
-python3 import_dict.py --db ./mint.db --skip-ecdict
+python3 import_dict.py --db ./reader.db --skip-ecdict
 ```
 
 `query_word_dict` 会优先查询 `dict` 表（约 78 万词条），再回退到内置示例词典。ECDICT 数据来源：https://github.com/skywind3000/ECDICT （MIT）。
@@ -42,16 +42,18 @@ python3 import_dict.py --db ./mint.db --skip-ecdict
 - App 启动/回到前台时检查该接口，若服务端 `versionCode` 大于本地版本则弹窗提示，下载 `/apk` 后通过内置 `ApkProvider` 调起系统安装器
 - 发布新版本：替换 `mint-novel.apk`，并同步更新 `apk.json` 中的 `versionCode`、`versionName`、`notes`、`sha256`、`publishedAt`（`size` 会自动读取文件大小）
 
+重置数据：删除 `server/reader.db` 后重启即可重新灌入示例书籍与互动小说。
+
 ## 模拟器 / 真机连接
 
 - 默认后端：APK 默认后端地址是 `http://193.112.22.24:8787`，直接启动即可。
 - 其他地址：把后端跑在电脑上，然后指定地址启动一次 APK（会记住）：
 
 ```sh
-adb shell am start -n com.mintnovel.app/.MainActivity --es api_base http://192.168.1.100:8787
+adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
 ```
 
-也可以在已 root/可调试设备上修改 `SharedPreferences`（`mint.xml` 的 `api_base`）。
+也可以在已 root/可调试设备上修改 `SharedPreferences`（`reader.xml` 的 `api_base`）。
 
 ## 已实现接口（统一信封 `{code:1,data:...}`）
 

@@ -131,6 +131,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 
 - **改法**：深链目标是 tab 路由（Bookshelf、Mine、HomeStory）时，用和 `handleTabClick` / `handleHomeTabSelect` 相同的参数去跳转。
 - **验收**：上面的命令启动后点「首页」，能回到推荐页；再点「书架」，还能回到书架。
+- **状态**：已修复（提交 `d06b380`）。深链目标是 `Bookshelf` / `Mine` / `HomeStory` 时按切 tab 参数导航（`popUpTo<Recommend>{saveState}` + `launchSingleTop` + `restoreState`）；实测 `/my-reading` 启动后点首页回推荐、再点书架回书架。
 
 #### B3. 深链进入后，界面重建时页面会重复一层
 - **位置**：`app/AppNavHost.kt:54`（`deepLinkHandled` 用的是 `remember`）；`app/MainActivity.kt:39`
@@ -145,6 +146,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 
 - **改法**：`deepLinkHandled` 改用 `rememberSaveable`，或者只在 `savedInstanceState == null` 时把 `startHash` 传进去。顺带处理一下：App 在运行时，`ReaderActivity` 转发过来的深链会再叠一个 `MainActivity`，可以考虑 `launchMode="singleTask"` 加 `onNewIntent`。
 - **验收**：按上面的复现步骤操作，按一次返回就回到首页。
+- **状态**：已修复（提交 `d06b380`）。深链处理标记改 `rememberSaveable`（并以 `deepLinkToken` 区分运行中 `onNewIntent` 新深链）；`MainActivity` 设 `launchMode="singleTask"` 并实现 `onNewIntent`；实测 `/book-mall` 深链后 home + `am kill` 再恢复，按一次返回回到推荐页。
 
 #### B4. 书城切标签、已读切 tab、搜索提交，都会整页重建
 - **位置**：`app/AppNavHost.kt:132-136`（BookMall）、`:176-180`（MyReadBooks）、`:192-196`（Search），三处都是 `navigate(同一路由(新参数)) { popUpTo inclusive }`
@@ -157,6 +159,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
   React 那边只是用 `setParams(..., { replace: true })` 改 URL 参数，页面不会重建。
 - **改法**：路由参数只当初始值；选中状态放进 ViewModel（`SavedStateHandle`），切换时不再重新 navigate。
 - **验收**：书城里先把标签栏往右滑，再点一个标签：没有转场动画，标签栏位置不变，列表直接筛选。
+- **状态**：已修复（提交 `d06b380`）。`BookMallViewModel` / `SearchViewModel` / `MyReadBooksViewModel` 用 `SavedStateHandle` 保存选中标签/关键词/tab，`AppNavHost` 不再在切换时 navigate 重建路由；实测书城切换标签未重建页面。
 
 #### B5. 切到后台超过 30 秒再回来，会重新请求数据
 - **位置**：各 ViewModel 的 `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ...)`；`core/query/QueryCache.kt:66-69`（每次重新开始收集时都会做过期检查）
@@ -241,7 +244,9 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 #### C6. 其他
 - **「请允许安装未知应用」提示用户看不到。** `core/update/UpdateManager.kt:241` 用的是 App 内的浮层 toast，被系统设置页挡住了。旧外壳用的是系统 Toast，会显示在设置页上面。改回系统 Toast 即可。
 - **「返回首页 / 去阅读」会再压一个首页进返回栈。** 位置：`feature/daily/DailyArticleScreen.kt:86`、`feature/mynotes/MyNotesScreen.kt:81`、`feature/myreadbooks/MyReadBooksScreen.kt:131`。这之后在首页按返回，会回到上一页，而不是退出，违反方案 §4.3。改法：改用 `handleTabClick(Home)`。
+  - **状态**：已修复（提交 `d06b380`）。`AppNavHost` 的 `navigate` 对 `Recommend` 统一走 `handleTabClick(MainTab.Home)`（覆盖上述页面及 Reader/Wordbook 的返回首页），并修正回首页时 `restoreState` 会恢复非 tab 子页状态的问题；实测从 MyNotes 点「去阅读」到推荐页后，再按一次返回直接退出到桌面。
 - **深链进入互动小说后，返回栈的根是 HomeStory**（`app/AppNavHost.kt:60-64`）。这之后在推荐页按返回，会回到 HomeStory，而不是退出。实现方是有意这样对齐 React 的，但和方案 §4.3 不一致，需要拍板：要么保留并改方案，要么改成在下面补一层 Recommend。
+  - **状态**：已拍板保留 React 语义（深链 stage/catalogue 后左上返回与系统返回都回 HomeStory），方案 §4.3 已同步更新（见 E4）。
 - **Android 10–13 上粗体可能不生效。** `designsystem/Theme.kt:43-83` 把同一个 `NotoSansCJK-Regular.ttc` 同时标成 Medium、SemiBold、Bold，依赖字体的字重轴；Android 14 之前的系统字体可能没有这个轴。需要用 API 29–33 的模拟器确认。
 - **笔记输入框的文字存在 ViewModel 的 StateFlow 里**（`ReaderScreen.kt:1321-1323`）。用拼音输入法时可能丢字；而且 `take(500)` 是在输入法背后静默截断。改法：改用 `rememberTextFieldState` 加 `maxLength`。
 

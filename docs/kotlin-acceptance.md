@@ -216,6 +216,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 - **位置**：`feature/bookdetail/BookDetailScreen.kt:95-97`；`feature/home/HomeViewModel.kt:39-45`（每日一句、免费书只在 Success 时显示）；`feature/myfile/MyFileScreen.kt:143-158`；`feature/reader/ReaderScreen.kt:1298-1316`（笔记列表）；`feature/story/StoryCatalogueScreen.kt:113-173`
 - **现象**：`QueryState.Error` 里本来带着旧数据（`data`），页面却只渲染 ErrorView。React 是“有数据就照常显示，再加一条错误提示”。最严重的是互动小说目录：`version_list` 失败时，章节卡片不显示，用户就进不了故事。React 里这几块是各自独立渲染的（`StoryCataloguePage.tsx:95-107`）。
 - **改法**：Error 状态下如果有 `data`，照常渲染内容，再加一条不打断用户的提示；目录页的书籍信息、版本、章节卡片各自独立渲染。
+- **状态**：已修复（提交 `0df79d3`）。`BookDetail`、`MyFile`、`Reader` 笔记弹层、`HomeViewModel` 的 quote/freeBook、`StoryCatalogue`（book/versions/path/run/endings 各自读 `Success` 或 `Error.data`，书籍信息与章节卡片不再因 versions 失败被隐藏）均改为 Error 带旧数据时保留内容 + 显示错误提示。
 
 #### C4. 互动小说
 1. **看不见的正文页还在写进度。** `StoryStageViewModel.kt:170-217` 的两个收集器跑在 `viewModelScope` 里，没有跟随页面生命周期。
@@ -244,17 +245,22 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 #### C5. 主线程与性能
 - `core/prefs/ReaderSettingsStore.kt:40-42`：每次进程启动时，都在 `Application.onCreate` 里 `runBlocking` 读一次 DataStore，连由 `ApkProvider` 拉起的进程也会读。改法：改成第一次进阅读器时再读，或者用启动页的时间异步预读。
 - `feature/wordbook/WordbookScreen.kt:84-92`：最多 500 行，用的是非懒加载的 `Column` + `verticalScroll`，改成 `LazyColumn`。
+  - **状态**：已修复（提交 `0df79d3`）。单词本成功态改为 `LazyColumn`（Hero、表头、单词行、底部提示为独立 item，保留原边框样式）。
 - `feature/reader/ReaderScreen.kt:657-680`：展开一句译文，所有可见段落都会重建（`remember` 的 key 是整个 `expandedSentences`、`addedWords` 集合），和方案 §4.7 写的“只重建所在段落”不一致。
+  - **状态**：已修复（提交 `0df79d3`）。段落内先按本段句子 id / 单词派生 `paragraphExpanded`、`paragraphAdded`，`remember` 只依赖本段子集。
 - `feature/reader/ReaderScreen.kt:596`：段落列表用 `paragraph.id` 当 key，而缺少 id 时默认是 0。只要有两个段落都没有 id，就会因为 key 重复而崩溃。改法：用 `"$index-${id}"` 当 key。
+  - **状态**：已修复（提交 `0df79d3`）。key 改为 `"$index-${paragraph.id}"`。
 
 #### C6. 其他
 - **「请允许安装未知应用」提示用户看不到。** `core/update/UpdateManager.kt:241` 用的是 App 内的浮层 toast，被系统设置页挡住了。旧外壳用的是系统 Toast，会显示在设置页上面。改回系统 Toast 即可。
+  - **状态**：已修复（提交 `0df79d3`）。未知来源相关提示改用 `android.widget.Toast`。
 - **「返回首页 / 去阅读」会再压一个首页进返回栈。** 位置：`feature/daily/DailyArticleScreen.kt:86`、`feature/mynotes/MyNotesScreen.kt:81`、`feature/myreadbooks/MyReadBooksScreen.kt:131`。这之后在首页按返回，会回到上一页，而不是退出，违反方案 §4.3。改法：改用 `handleTabClick(Home)`。
   - **状态**：已修复（提交 `d06b380`）。`AppNavHost` 的 `navigate` 对 `Recommend` 统一走 `handleTabClick(MainTab.Home)`（覆盖上述页面及 Reader/Wordbook 的返回首页），并修正回首页时 `restoreState` 会恢复非 tab 子页状态的问题；实测从 MyNotes 点「去阅读」到推荐页后，再按一次返回直接退出到桌面。
 - **深链进入互动小说后，返回栈的根是 HomeStory**（`app/AppNavHost.kt:60-64`）。这之后在推荐页按返回，会回到 HomeStory，而不是退出。实现方是有意这样对齐 React 的，但和方案 §4.3 不一致，需要拍板：要么保留并改方案，要么改成在下面补一层 Recommend。
   - **状态**：已拍板保留 React 语义（深链 stage/catalogue 后左上返回与系统返回都回 HomeStory），方案 §4.3 已同步更新（见 E4）。
 - **Android 10–13 上粗体可能不生效。** `designsystem/Theme.kt:43-83` 把同一个 `NotoSansCJK-Regular.ttc` 同时标成 Medium、SemiBold、Bold，依赖字体的字重轴；Android 14 之前的系统字体可能没有这个轴。需要用 API 29–33 的模拟器确认。
 - **笔记输入框的文字存在 ViewModel 的 StateFlow 里**（`ReaderScreen.kt:1321-1323`）。用拼音输入法时可能丢字；而且 `take(500)` 是在输入法背后静默截断。改法：改用 `rememberTextFieldState` 加 `maxLength`。
+  - **状态**：已修复（提交 `0df79d3`）。笔记输入改用 `rememberTextFieldState()` + `InputTransformation.maxLength(500)` + `TextFieldDecorator`，移除 ViewModel 的 noteContent；保存成功后用 tick 清空输入框。
 
 ---
 

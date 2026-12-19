@@ -34,11 +34,11 @@ npm run fixtures    # 从本地后端录制接口返回（src/api/__fixtures__/�
 
 ```sh
 # 启动应用
-adb shell am start -S -n com.pageturn.reader/.ReaderActivity
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity
 # 直接打开某个路由
-adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es start_hash /my-reading
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es start_hash /my-reading
 # 指定后端（模拟器访问宿主机）
-adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es api_base http://10.0.2.2:8787
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es api_base http://10.0.2.2:8787
 ```
 
 只注入 `__READER_API_BASE__` / `__MINT_APP_VERSION__`；`/static/*` 由外壳代理到 `apiBase`，缺失资源返回 404。

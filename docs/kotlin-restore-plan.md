@@ -2,10 +2,10 @@
 
 > 分支：建议在 React 版合入 `main` 后新开 `kotlin-bai` · 工程：`app/`（与 WebView 外壳同一模块） · 编写日期：2026-12-18
 >
-> 第一阶段（进行中）：用 React 重写 H5，产物在 `web-v2/`，方案见 `docs/react-restore-plan.md`。
+> 第一阶段：用 React 重写 H5，产物在 `web-v2/`，方案见 `docs/react-restore-plan.md`。
 > 第二阶段（本方案）：用 Kotlin + Jetpack Compose 原生重写界面。后端不动，路由、接口、视觉都以 React 版为准。
 >
-> 撰写时（12-18 22:00）工作区里正在做 React 阶段的切换（尚未提交）：删除旧版 `assets/web/`、外壳只承载 v2、去掉 `ui` 开关。本方案以“外壳只剩 v2”为起点。
+> **状态（2026-12-19）**：K0–K5 已全部完成（当前分支 `kotlin-bai`，17 个路由全部原生实现），并通过验收报告 `docs/kotlin-acceptance.md` 的复查与修复。§9 的拍板结果：第 1 条最终不需要网页兜底（17 个路由都有原生实现，WebView 外壳仅保留为调试/对照入口）；第 2 条不跟随系统字号（正文与弹层/对话框都不跟随）；第 3 条 React 版保留为调试与兜底入口（`ui/` + `assets/web-v2/`，对应 `.WebShellActivity --es ui web`）；第 4 条暂未升级 Android Studio，沿用已验证的 AGP 9.2.1 / Kotlin 2.2.10 / Compose BOM 2026.02.01；第 5 条按 React 先、Kotlin 后的顺序完成。
 
 ---
 
@@ -93,12 +93,12 @@ MainActivity（Compose）
 - 本机另外两个 Compose 项目（`~/开源/记账本`、`~/android`）用的也是这套版本，Gradle 缓存里都有。
 - 截至 2026-12-18，最新稳定版是 AGP 9.5.3、Kotlin 2.5.0、Compose BOM 2026.12.00。较新的 AGP 往往需要较新的 Android Studio 才能同步（本机是 2025.3）。如果想用最新版，先升级 Android Studio，再用它的新建项目模板确认一组能互相配合的版本。
 
-### 1.3 Kotlin 版要接手的外壳职责（`ReaderActivity.java`）
+### 1.3 Kotlin 版要接手的外壳职责（`WebShellActivity.java`，桌面别名仍为 `.ReaderActivity`）
 
 | 职责 | 现状 | Kotlin 版 |
 |---|---|---|
-| 后端地址 | 读取顺序：intent `api_base` → SharedPreferences `reader` → 默认 `http://193.112.22.24:8787`。读到旧值 `10.0.2.2:8787` 时自动改回默认 | 读写同一个 SharedPreferences，两版共用一个设置 |
-| 版本切换 | React 阶段切换后，不再有开关 | 加回 `ui` 开关（`web` 或 `native`），持久化保存，K5 前默认 `web` |
+| 后端地址 | 读取顺序：intent `api_base` → SharedPreferences `reader` → 默认 `http://193.112.22.24:8787`。读到旧值 `10.0.2.2:8787` 时自动改回默认 | 读写同一个 SharedPreferences，两版共用一个设置；**release 包忽略外部传入的 `api_base`，只使用默认地址，仅 debug 包接受外部 `api_base`（便于模拟器本地联调）** |
+| 版本切换 | React 阶段切换后，不再有开关 | 加回 `ui` 开关（`web` 或 `native`），持久化保存，K5 前默认 `web`；K5 后桌面入口 `.ReaderActivity` 为指向 `MainActivity` 的 `activity-alias`，网页版走 `.WebShellActivity` |
 | 深链 | intent `start_hash` | 解析成原生路由（见 §4.3） |
 | 明文 HTTP | manifest 中已设置 `usesCleartextTraffic` | OkHttp 和 Coil 可以直接访问 http 后端 |
 | 静态资源 | `/static/*` 由外壳代理到 apiBase | 直接请求 `{apiBase}/static/...`。封面和头像都是 SVG（由 `server.js` 的 `coverSvg()` 生成），图片库需要带 SVG 解码 |
@@ -243,19 +243,19 @@ app/src/androidTest/ 端到端流程测试（连本地后端）
   - 在首页时退出 App。
 
   v2 中切换 tab 用的是 replace，所以在任何 tab 按返回都会直接退出；这里改成 Android 的习惯做法。
-- **深链进入**：通过 `start_hash` 直接打开二级页时，在它下面补一层首页。这样按返回键或左上角的返回按钮，都能回到首页。
+- **深链进入与返回**：
+  - 深链只执行一次：`handledHash` 用 `rememberSaveable` 保存；Activity 因进程被杀/系统字号/显示大小重建时不再重复跳转；`MainActivity` 使用 `singleTask`，运行中收到 `onNewIntent` 的新深链通过 `deepLinkToken` 重新执行一次。
+  - 深链目标是 tab 路由（`Bookshelf` / `Mine` / `HomeStory`）时，使用与点 tab 相同的导航参数（`popUpTo<Recommend>{saveState=true}` + `launchSingleTop` + `restoreState`），保证点「首页」能回到推荐页。
+  - 深链进入互动小说 `StoryStage` / `StoryCatalogue` 时移除起始 `Recommend`，返回栈的根是 `HomeStory`（保留 React 语义：左上返回按钮和系统返回键都回「互动小说」tab）；普通从 HomeStory 进入目录/正文时仍按栈逐级 pop。
+  - 「返回首页 / 去阅读」统一走 `handleTabClick(Home)`，不在首页之上再压一层首页；回首页时 `restoreState=false`，避免恢复刚 pop 掉的非 tab 子页状态。
 - **弹层**：查词、笔记、目录、设置、答题都使用 `ModalBottomSheet`，按返回键时先关闭弹层。
-- **滚动位置**：从阅读器返回列表页时，通过 `rememberLazyListState` 配合 Navigation 的状态保存，恢复原来的滚动位置。
+- **滚动位置**：从阅读器返回列表页时，通过 `rememberLazyListState` 配合 Navigation 的状态保存，恢复原来的滚动位置。书城标签、搜索关键词、已读 tab 等选中状态放 ViewModel 的 `SavedStateHandle`，切换时不重新 navigate 重建页面。
 
-**入口切换**（`ReaderActivity.java` 只需改几行）：
+**入口切换**（已落地）：
 
-1. 加回 `ui` 开关：`--es ui web|native`，持久化到 SharedPreferences `reader`。
-2. 开关为 native 时，带上 `api_base` 和 `start_hash` 启动 `MainActivity`，然后 `finish()`，不再创建 WebView。
-3. （可选，过渡期兜底）原生版还没做的页面，由原生跳到 `ReaderActivity` 打开对应的 v2 页面。
-   - 跳转时带一个不会被持久化的参数（例如 `force_web=true`），避免改掉用户的版本开关。
-   - 在那个页面按返回键，会退回原生界面。
-   - 这样每个阶段做完都能发版，代价约半天工作量。
-4. K5 时把 LAUNCHER 改到 `MainActivity`。
+1. WebView 外壳类已改名 `WebShellActivity`；桌面组件名保持 `.ReaderActivity` 不变，通过 `<activity-alias android:name=".ReaderActivity" android:targetActivity=".app.MainActivity">` 指向原生 `MainActivity` 并持有 LAUNCHER（Android 官方要求启动入口组件名不能改，老用户桌面图标升级后继续打开原生首页）。
+2. 网页版调试/对照入口：`adb shell am start -n com.pageturn.reader/.WebShellActivity --es ui web ...`；`force_web=true` 用于未实现页面的兜底（当前 17 路由已全部原生实现，不再需要）。
+3. release 包忽略外部 `api_base` 并使用默认后端，debug 包接受 `api_base` 持久化；`WebShellActivity` 同规则。
 
 ### 4.4 接口层与双端一致测试
 
@@ -309,14 +309,17 @@ sealed interface UiState<out T> {
 }
 ```
 
-- **`QueryCache`**：
-  - `observe(key) { fetch }` 返回一个 `Flow`；
-  - `invalidate(prefix)` 让所有匹配这个前缀的 key 重新请求；
-  - key 照抄 React 版，例如 `["article", id]`、`["words"]`、`["notes", articleId]`、`["shelf"]`、`["story", "article", id]`。
-
-  这样，React 的 `useMutation` 在 `onSuccess` 里调用了哪些 `invalidateQueries`，ViewModel 里就调用对应的 `invalidate`，可以逐行对照。
+- **`QueryCache`**（按 TanStack Query 默认值对齐）：
+  - `observe(key) { fetch }` 返回一个 `Flow`；`invalidate(prefix)` 让匹配前缀的 key 重新请求；key 照抄 React 版，例如 `["article", id]`、`["words"]`、`["notes", articleId]`、`["shelf"]`、`["story", "article", id]`。
+  - `retry = 1`，重试间隔 **1000ms**；没有旧数据时重试期间状态回到 `Loading`（界面显示骨架屏，不停在错误页）；有旧数据刷新失败保留 `Error(message, data)` 中的旧数据。
+  - `staleTime = 30s`；`gcTime = 5 分钟`：没有订阅者 5 分钟后清理缓存条目并取消在途请求。
+  - `refetchOnWindowFocus = false`：应用从后台回前台后，每个缓存条目第一次重新订阅跳过一次 staleTime 检查（通过 `ProcessLifecycleOwner` 通知 `onAppForeground()`）。
+  - 每次 `observe` 都把条目的 `fetcher` 更新为最新订阅者的函数，避免缓存条目持有已关闭页面的 ViewModel。
+  - `structuralSharing`：refetch 成功且内容相等时复用旧对象引用（不触发重复发射/重复上报）。
+  - fetcher/mapper 在 `Dispatchers.Default` 上执行（HTTP + JSON 解析不在主线程）。
+- **写操作作用域**：`AppGraph.mutationScope`（`SupervisorJob + Dispatchers.Main.immediate`）为应用级作用域；ViewModel 中「请求 + 缓存失效」全部在该作用域执行，不随页面离开/ViewModel 清理而取消；pending / toast 等界面状态仍留在 ViewModel。
 - **只做缓存、去重和失效刷新。** 分页缓存和乐观更新先不做，React 版用到了再补。
-- **阅读设置**：`ReaderSettingsStore` 基于 DataStore，对外提供 `StateFlow<ReaderSettings>`，默认值与 `readerSettings.ts` 相同。
+- **阅读设置**：`ReaderSettingsStore` 基于 DataStore，对外提供 `StateFlow<ReaderSettings>`，默认值与 `readerSettings.ts` 相同；延迟到首次进入阅读器/设置页初始化，避免 `Application.onCreate` 阻塞（ApkProvider 进程也不会读）。
 
 ### 4.6 尺寸、颜色、字体
 
@@ -337,9 +340,9 @@ fun DesignDensity(content: @Composable () -> Unit) {
 }
 ```
 
-- **用法**：设计稿和 CSS 里的 `16px`，直接写成 `16.dp` 或 `16.sp`。
-- **弹层**：`ModalBottomSheet`、`Dialog` 会继承这个 density，弹层里的尺寸也一致。
-- **系统字号**：建议先和 v2 保持一致，不跟随系统字号，K5 再评估（例如改为跟随系统字号，但最多放大到 1.3 倍）。阅读器自带 14–24 的字号设置，已经能满足主要需求。
+- **用法**：设计稿和 CSS 里的 `16px`，直接写成 `16.dp` 或 `16.sp`。缩放系数用 `LocalWindowInfo.current.containerSize` 计算（避免依赖 `Configuration.screenWidthDp`）。CSS 里未经过 postcss-pxtorem 的原始 px（阅读器内联字号、MyFile 柱状图高度、`tokens.css :root` 里的 `--radius-*` / `--tab-bar-height`）用 `LocalDesignScale` / `rawCssPx` 换算。
+- **弹层（修正原方案错误）**：`ModalBottomSheet` 和 `Dialog` 会新开窗口并按窗口重新设置 `LocalDensity`（设备真实 density + 系统字号），**不会继承外层 `DesignDensity`**。因此必须在弹层/对话框的内容里再包一层 `DesignDensity { ... }`（`ReaderBottomSheet` 的内容与拖拽条、`UpdateHost` 的两个 Dialog 均已包）；`ReaderBottomSheet` 的 maxHeight 在内部用 `LocalWindowInfo.current.containerSize` 与 `WindowInsets.systemBars` 计算，不再手算 scale。
+- **系统字号**：与 v2 保持一致，不跟随系统字号（正文与弹层/对话框都已固定 fontScale=1；实测系统字号 1.0 与 1.3 下弹层文字 bounds 完全一致）。阅读器自带 14–24 的字号设置，已经能满足主要需求。
 
 **颜色和间距**：把 `tokens.css` 一比一转成 `Tokens.kt`。
 
@@ -409,6 +412,16 @@ object Tokens {
 
 ---
 
+### 4.10 发版清单
+
+1. **版本号**：`app/build.gradle` 的 `versionCode` 每次发布必须递增（当前 `2`，`versionName 0.1.0`）；应用内更新按远端 `versionCode > 本机 versionCode` 判断。
+2. **启动入口组件名不能变**：桌面 `LAUNCHER` 固定在 `.ReaderActivity`（`activity-alias` → `MainActivity`），不要改别名或把 LAUNCHER 移走；`WebShellActivity` 仅作网页兜底/调试入口。
+3. **签名**：使用根目录 `keystore.properties` 指定的 `release/mint-novel-release.jks`（alias `mintnovel`，证书 SHA-256 `0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`）；安装更新前客户端会校验下载包签名与当前安装一致。
+4. **`server/apk.json` 与 `sha256`**：`versionCode`/`versionName` 与包内一致，`sha256` 填 `shasum -a 256 app-release.apk`（客户端下载后会校验 sha256、文件大小，并用 `PackageManager.getPackageArchiveInfo` 校验包名、versionCode 与签名证书，不匹配会拒绝安装）。
+5. **`apkUrl` 限制**：只允许与 `apiBase` 同一 host（客户端会拒绝跨 host 的下载地址）。
+6. **后端地址**：release 包忽略外部传入的 `--es api_base` 与旧持久化值，始终使用默认线上地址；本地联调使用 debug 包。
+7. **检查**：`./gradlew lintDebug testDebugUnitTest`、`cd ui && npm test`、`./gradlew assembleRelease` 全部通过，release 包 ≤ 5 MB。
+
 ## 5. 里程碑
 
 工作量为单人粗估，包含 Compose 上手时间。
@@ -438,9 +451,10 @@ object Tokens {
 5. **在模拟器上截图对照**：
 
    ```sh
-   adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui web    --es start_hash /my-reading
+   adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es ui web --es api_base http://10.0.2.2:8787 --es start_hash /my-reading
    adb exec-out screencap -p > ref/my-reading.web.png
-   adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui native --es start_hash /my-reading
+   # 原生版请用 debug 包（release 包忽略外部 api_base，始终连接默认后端）
+   adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base http://10.0.2.2:8787 --es start_hash /my-reading
    adb exec-out screencap -p > ref/my-reading.native.png
    ```
 
@@ -486,13 +500,13 @@ object Tokens {
 
 ## 9. 需要你拍板的事
 
-| # | 问题 | 建议 |
-|---|---|---|
-| 1 | 过渡期原生版还没做的页面，是打开 v2 网页兜底（§4.3 第 3 条），还是显示「施工中」？ | 用 v2 兜底。每个阶段做完都能发版，成本约半天 |
-| 2 | 是否跟随系统字号？ | 先不跟随，和 v2 保持一致；K5 再评估 |
-| 3 | Kotlin 版完成后，React 版怎么处理：保留成网页版、只当规格存档，还是删除？ | K5 时再定。如果保留，`ui/` 可以单独部署成网页版 |
-| 4 | 开工前要不要升级 Android Studio，用最新的 AGP 和 Kotlin？ | 建议升级。升级后用新建项目模板确认一组版本，再套用到本项目 |
-| 5 | React 和 Kotlin 是严格先后做，还是流水线（React 做完一页，Kotlin 跟一页）？ | 按你说的先后做。React 的 P0 页面都完成后，可以提前开始 K0 |
+| # | 问题 | 建议 | 拍板结果（2026-12-19） |
+|---|---|---|---|
+| 1 | 过渡期原生版还没做的页面，是打开 v2 网页兜底（§4.3 第 3 条），还是显示「施工中」？ | 用 v2 兜底。每个阶段做完都能发版，成本约半天 | 最终 17 个路由全部原生实现，不再需要网页兜底；WebView 外壳保留为调试/对照入口 |
+| 2 | 是否跟随系统字号？ | 先不跟随，和 v2 保持一致；K5 再评估 | 不跟随系统字号：正文、弹层、对话框全部固定 fontScale=1（B1 已修复并实测 1.0/1.3 一致） |
+| 3 | Kotlin 版完成后，React 版怎么处理：保留成网页版、只当规格存档，还是删除？ | K5 时再定。如果保留，`ui/` 可以单独部署成网页版 | React 版保留为调试/兜底入口，构建产物继续打进 `assets/web-v2/` |
+| 4 | 开工前要不要升级 Android Studio，用最新的 AGP 和 Kotlin？ | 建议升级。升级后用新建项目模板确认一组版本，再套用到本项目 | 未升级 Android Studio，沿用已验证的 AGP 9.2.1 / Kotlin 2.2.10 / Compose BOM 2026.02.01 |
+| 5 | React 和 Kotlin 是严格先后做，还是流水线（React 做完一页，Kotlin 跟一页）？ | 按你说的先后做。React 的 P0 页面都完成后，可以提前开始 K0 | 按 React 先、Kotlin 后的顺序完成 K0–K5 |
 
 ---
 

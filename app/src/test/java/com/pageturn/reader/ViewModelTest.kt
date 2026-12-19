@@ -6,6 +6,7 @@ import com.pageturn.reader.app.Mine
 import com.pageturn.reader.app.Recommend
 import com.pageturn.reader.app.StoryCatalogue
 import com.pageturn.reader.app.isTabDeepLinkRoute
+import com.pageturn.reader.app.shouldNavigateWarmHome
 import com.pageturn.reader.app.shouldReplaceWithHomeStory
 import com.pageturn.reader.app.shouldRestoreTabState
 import com.pageturn.reader.core.network.ApiClient
@@ -92,6 +93,9 @@ class ViewModelTest {
         assertTrue(shouldReplaceWithHomeStory(previousIsRecommend = true, fallback = HomeStory))
         assertFalse(shouldReplaceWithHomeStory(previousIsRecommend = false, fallback = HomeStory))
         assertFalse(shouldReplaceWithHomeStory(previousIsRecommend = true, fallback = Recommend))
+        assertTrue(shouldNavigateWarmHome(Recommend, deepLinkToken = 1))
+        assertFalse(shouldNavigateWarmHome(Recommend, deepLinkToken = 0))
+        assertFalse(shouldNavigateWarmHome(Bookshelf, deepLinkToken = 1))
     }
 
     @Test

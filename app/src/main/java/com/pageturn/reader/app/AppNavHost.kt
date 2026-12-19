@@ -49,7 +49,7 @@ fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
     val startRoute = remember(startHash) { RouteParser.parse(startHash) }
 
     fun navigate(route: AppRoute) {
-            if (route is Recommend) {
+        if (route is Recommend) {
             // 各页「返回首页 / 去阅读」按切 tab 处理，避免再压一层 Recommend 进返回栈
             handleTabClick(MainTab.Home, navController)
         } else {
@@ -65,7 +65,14 @@ fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
         val key = "$deepLinkToken:$hash"
         if (handledKey == key) return@LaunchedEffect
         handledKey = key
-        if (startRoute == null || startRoute is Recommend) return@LaunchedEffect
+        if (startRoute == null) return@LaunchedEffect
+        if (startRoute == Recommend) {
+            // 冷启动时 startDestination 已经是 Recommend；运行中通过 onNewIntent 收到首页深链时切回首页 tab
+            if (shouldNavigateWarmHome(startRoute, deepLinkToken)) {
+                handleTabClick(MainTab.Home, navController)
+            }
+            return@LaunchedEffect
+        }
         if (!isRouteImplemented(startRoute)) {
             graph.openWeb(context, RouteParser.toPath(startRoute))
             return@LaunchedEffect
@@ -291,6 +298,9 @@ private fun handleHomeTabSelect(tab: HomeTab, navController: NavHostController) 
         restoreState = shouldRestoreTabState(route)
     }
 }
+
+internal fun shouldNavigateWarmHome(route: AppRoute?, deepLinkToken: Int): Boolean =
+    route == Recommend && deepLinkToken > 0
 
 internal fun isTabDeepLinkRoute(route: AppRoute): Boolean =
     route == HomeStory || route == Bookshelf || route == Mine

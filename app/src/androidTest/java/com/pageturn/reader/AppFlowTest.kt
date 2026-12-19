@@ -3,16 +3,20 @@ package com.pageturn.reader
 import android.content.Intent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pageturn.reader.app.MainActivity
+import com.pageturn.reader.app.ReaderApp
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -30,6 +34,9 @@ class AppFlowTest {
     @Before
     fun setUp() {
         val assetsContext = InstrumentationRegistry.getInstrumentation().context
+        // 同一测试进程共享 Application/QueryCache：每个用例前清空，避免缓存污染
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ReaderApp
+        app.graph.queryCache.clear()
         server = TestBackendServer(assetsContext)
         server.start()
     }
@@ -110,5 +117,88 @@ class AppFlowTest {
         waitForText("移出书架")
         composeRule.onNodeWithText("移出书架").performClick()
         waitForText("加入书架")
+    }
+
+    private fun sendWarmDeepLink(route: String) {
+        scenario?.onActivity { activity ->
+            val intent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra("api_base", server.baseUrl)
+                putExtra("start_hash", route)
+            }
+            activity.startActivity(intent)
+        }
+    }
+
+    private fun pressBack() {
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    @Test
+    fun wordbookHeroScrollAndDeleteFlow() {
+        server.seedStarWords(listOf("hero", "alpha") + (1..24).map { "word$it" })
+        launch("/words-book")
+        waitForText("单词列表")
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("hero"))
+        waitForText("hero")
+        composeRule.onNodeWithText("移除").performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("hero"))
+        composeRule.onNodeWithText("hero").performClick()
+        waitForText("移除选中 (1)")
+        composeRule.onNodeWithText("移除选中 (1)").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("hero").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("alpha"))
+        waitForText("alpha")
+    }
+
+    @Test
+    fun bookDetailRefreshFailureKeepsContentFlow() {
+        launch("/book-detail?bookId=101")
+        waitForText("加入书架")
+        composeRule.onNodeWithText("开始阅读").assertExists()
+
+        server.failBookInfo = true
+        composeRule.onNodeWithText("加入书架").performClick()
+        waitForText("加载失败，请稍后重试", timeout = 15_000L)
+        composeRule.onNodeWithText("开始阅读").assertExists()
+        composeRule.onNodeWithText("目录").assertExists()
+    }
+
+    @Test
+    fun warmRecommendDeepLinkSwitchesHomeFlow() {
+        launch("/my-reading")
+        waitForText("喜欢的书籍、收藏的文章都会放在书架这里哦，查阅更方便")
+
+        sendWarmDeepLink("/free-read/recommend")
+        waitForText("MintDaily")
+
+        composeRule.onNodeWithText("书架").performClick()
+        waitForText("喜欢的书籍、收藏的文章都会放在书架这里哦，查阅更方便")
+
+        sendWarmDeepLink("/")
+        waitForText("MintDaily")
+    }
+
+    @Test
+    fun storyResumeFromProgressSavingBackendFlow() {
+        launch("/interactive-fiction/catalogue/201")
+        waitForText("进入故事")
+        composeRule.onNodeWithText("进入故事").performClick()
+
+        waitForText("Hello", substring = true)
+        composeRule.onNodeWithContentDescription("继续").performClick()
+        waitForText("A letter", substring = true)
+        composeRule.waitUntil(10_000L) { server.hasRecordedPage(102L) }
+
+        pressBack()
+        waitForText("继续故事")
+        composeRule.onNodeWithText("继续故事").performClick()
+        waitForText("A letter", substring = true)
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodes(hasText("Hello", substring = true)).fetchSemanticsNodes().isEmpty()
+        }
     }
 }

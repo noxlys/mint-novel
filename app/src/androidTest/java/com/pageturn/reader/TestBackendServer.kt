@@ -8,10 +8,24 @@ import java.util.Collections
 import kotlin.concurrent.thread
 
 /** androidTest 用的极简本地 HTTP 后端：按 action 返回 ui/src/api/__fixtures__ 里的 fixture。 */
-class TestBackendServer(private val context: Context) {
+class TestBackendServer(
+    private val context: Context,
+    initialStarWords: List<String> = emptyList(),
+) {
     private val server = ServerSocket(0)
-    private val starWords = Collections.synchronizedList(mutableListOf<String>())
+    private val starWords = Collections.synchronizedList(initialStarWords.toMutableList())
     @Volatile private var inShelf = false
+    @Volatile var failBookInfo = false
+    private val recordedPages = Collections.synchronizedList(mutableListOf<Long>())
+
+    fun hasRecordedPage(pageId: Long): Boolean =
+        synchronized(recordedPages) { pageId in recordedPages }
+
+    fun seedStarWords(words: List<String>) {
+        synchronized(starWords) {
+            words.forEach { if (it !in starWords) starWords.add(it) }
+        }
+    }
     val port: Int get() = server.localPort
     val baseUrl: String get() = "http://127.0.0.1:$port"
 
@@ -80,11 +94,17 @@ class TestBackendServer(private val context: Context) {
                 val path = fullPath.substringBefore('?')
                 val query = fullPath.substringAfter('?', "")
                 val action = path.removePrefix("/api/ireading/new_reading/")
-                val response = route(action, query, method, body)
+                val failedInfo = action == "get_book_info" && failBookInfo
+                val response = if (failedInfo) {
+                    """{"code":503,"message":"unavailable","data":null}"""
+                } else {
+                    route(action, query, method, body)
+                }
                 val bytes = response.toByteArray(Charsets.UTF_8)
+                val statusLine = if (failedInfo) "HTTP/1.1 503 Service Unavailable" else "HTTP/1.1 200 OK"
                 val out = s.getOutputStream()
                 out.write(
-                    ("HTTP/1.1 200 OK\r\n" +
+                    ("$statusLine\r\n" +
                         "Content-Type: application/json; charset=utf-8\r\n" +
                         "Content-Length: ${bytes.size}\r\n" +
                         "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII),
@@ -121,24 +141,51 @@ class TestBackendServer(private val context: Context) {
                 val list = synchronized(starWords) { starWords.toList() }
                 val attr = "{\"phonetic\":\"/ɡɪft/\",\"means\":[{\"type\":\"n.\",\"means\":\"礼物\"}]}"
                 val escaped = attr.replace("\\", "\\\\").replace("\"", "\\\"")
-                val items = list.joinToString(",") { word ->
-                    "{\"id\":1,\"word\":\"$word\",\"word_attr\":\"$escaped\",\"sentence\":\"\",\"translate\":\"\",\"created_at\":\"\"}"
-                }
+                val items = list.mapIndexed { index, word ->
+                    "{\"id\":${index + 1},\"word\":\"$word\",\"word_attr\":\"$escaped\",\"sentence\":\"\",\"translate\":\"\",\"created_at\":\"\"}"
+                }.joinToString(",")
                 """{"code":1,"message":"success","data":{"star_words_count":${list.size},"new_star_words_count":0,"statistic_overall":{"learned":0,"learning":0,"not_learned":${list.size}},"statistic_by_exam":[],"star_words_list":[$items]}}"""
             }
             "batch_del_star_words" -> {
-                starWords.clear()
+                val raw = Regex("\"words\"\\s*:\\s*\\[([^\\]]*)\\]").find(body)?.groupValues?.get(1) ?: ""
+                val removed = Regex("\"([^\"]+)\"").findAll(raw).map { it.groupValues[1] }.toSet()
+                synchronized(starWords) {
+                    if (removed.isEmpty()) starWords.clear() else starWords.removeAll { it in removed }
+                }
                 success()
             }
             "interactive_story/books" -> fixture("interactive_story__books.json")
             "interactive_story/version_list" -> fixture("interactive_story__version_list__book_id-201.json")
-            "interactive_story/path_detail" -> fixture("interactive_story__path_detail__book_id-201.json")
+            "interactive_story/path_detail" -> {
+                val pages = synchronized(recordedPages) { recordedPages.toList() }
+                if (pages.isEmpty()) {
+                    fixture("interactive_story__path_detail__book_id-201.json")
+                } else {
+                    val nodes = pages.joinToString(",") { "{\"pageId\":$it}" }
+                    """{"code":1,"message":"success","data":{"storyEntry":null,"pathNodes":[$nodes],"storyPath":{"isComplete":false}}}"""
+                }
+            }
             "interactive_story/current_run_state" -> fixture("interactive_story__current_run_state__book_id-201.json")
             "interactive_story/summary" -> fixture("interactive_story__summary__article_id-3001.json")
-            "interactive_story/record_node", "interactive_story/record_jump_entry",
-            "interactive_story/replay", "interactive_story/switch_version" -> success()
-            "get_book_info" -> fixture("get_book_info__book_id-101.json").let { raw ->
-                if (inShelf) raw.replace("\"is_in_bookshelf\": false", "\"is_in_bookshelf\": true") else raw
+            "interactive_story/record_node" -> {
+                val pageId = Regex("\"pageId\"\\s*:\\s*(\\d+)").find(body)?.groupValues?.get(1)?.toLongOrNull()
+                if (pageId != null) synchronized(recordedPages) {
+                    recordedPages.remove(pageId)
+                    recordedPages.add(pageId)
+                }
+                success()
+            }
+            "interactive_story/record_jump_entry", "interactive_story/switch_version" -> success()
+            "interactive_story/replay" -> {
+                synchronized(recordedPages) { recordedPages.clear() }
+                success()
+            }
+            "get_book_info" -> if (query.contains("book_id=201")) {
+                """{"code":1,"message":"success","data":{"book_id":201,"name":"The Lantern Keeper","name_cn":"守灯人","author":"原创","reading_mode":1,"chapter_count":1,"intro":"互动故事","cover_img":"/static/cover/201.svg","chapter_simple_info":[{"chapter_id":3001,"chapter_num":1,"chapter_title":"Chapter 1","chapter_title_cn":"守灯人","is_online":1,"words_count":51}]}}"""
+            } else {
+                fixture("get_book_info__book_id-101.json").let { raw ->
+                    if (inShelf) raw.replace("\"is_in_bookshelf\": false", "\"is_in_bookshelf\": true") else raw
+                }
             }
             "get_book_comments" -> """{"code":1,"message":"success","data":[]}"""
             "add_bookshelf/books" -> {

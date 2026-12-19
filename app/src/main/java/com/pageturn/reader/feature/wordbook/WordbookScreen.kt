@@ -90,7 +90,7 @@ fun WordbookScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(bottom = 90.dp),
                     ) {
-                        item(key = "hero") { Hero(successData) }
+                        item(key = "wordbook-hero") { Hero(successData) }
                         item(key = "sheet-header") {
                             WordSheetHeader(
                                 words = sheetWords,
@@ -101,7 +101,7 @@ fun WordbookScreen(
                                 WordSheetEmpty(onGoRead = { onNavigate(Recommend) })
                             }
                         }
-                        itemsIndexed(sheetWords, key = { _, item -> item.word }) { _, item ->
+                        itemsIndexed(sheetWords, key = { index, item -> "word-${item.id}-${item.word}-$index" }) { _, item ->
                             Box(
                                 modifier = Modifier.wordSheetFrame(topRounded = false)
                                     .padding(horizontal = 16.dp),

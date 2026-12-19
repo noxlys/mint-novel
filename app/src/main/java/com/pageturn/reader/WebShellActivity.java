@@ -467,6 +467,11 @@ public class WebShellActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        // release 包由原生 MainActivity 的 UpdateManager 负责应用内更新；
+        // 网页外壳只作为调试/兜底入口，不再独立检查或下载安装 APK。
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
         if (pendingApk != null && canInstallPackages()) {
             File apk = pendingApk;
             pendingApk = null;
@@ -478,6 +483,9 @@ public class WebShellActivity extends Activity {
     }
 
     private void maybeCheckForUpdate() {
+        if (!BuildConfig.DEBUG) {
+            return;
+        }
         if (updateDialogShowing || updateDownloading) {
             return;
         }

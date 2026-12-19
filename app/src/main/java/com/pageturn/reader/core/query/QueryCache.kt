@@ -39,6 +39,8 @@ class QueryCache(
     ) {
         var lastFetchedAt: Long = 0L
         var hasFetched: Boolean = false
+        /** 主动失效（invalidate）后在下次刷新成功前始终保持，不受回前台跳过 stale 影响。 */
+        var invalidated: Boolean = false
         var lastData: Any? = null
         var hasData: Boolean = false
         var inFlight: Job? = null
@@ -88,8 +90,11 @@ class QueryCache(
             val firstAfterForeground = entry.seenForegroundGeneration < foregroundGeneration
             if (firstAfterForeground) entry.seenForegroundGeneration = foregroundGeneration
             val expired = !entry.hasFetched || nowMs() - entry.lastFetchedAt > entry.staleTimeMs
-            val stale = !entry.hasFetched || (expired && !firstAfterForeground)
-            stale || (entry.state.value is QueryState.Error && !firstAfterForeground)
+            val staleByTime = !entry.hasFetched || (expired && !firstAfterForeground)
+            // 主动失效必须刷新：即便这是从后台回来的第一次订阅，也不能跳过
+            entry.invalidated ||
+                staleByTime ||
+                (entry.state.value is QueryState.Error && !firstAfterForeground)
         }
         if (shouldTrigger) trigger(entry, force = false)
 
@@ -140,6 +145,7 @@ class QueryCache(
                         }
                         entry.lastFetchedAt = nowMs()
                         entry.hasFetched = true
+                        entry.invalidated = false
                         entry.state.value = QueryState.Success(stored)
                         return@launch
                     } catch (e: CancellationException) {
@@ -170,8 +176,12 @@ class QueryCache(
             }
         }
         targets.forEach { entry ->
-            entry.lastFetchedAt = 0L
-            if (synchronized(lock) { entry.subscribers } > 0) {
+            val hasSubscribers = synchronized(lock) {
+                entry.lastFetchedAt = 0L
+                entry.invalidated = true
+                entry.subscribers > 0
+            }
+            if (hasSubscribers) {
                 trigger(entry, force = true)
             }
         }

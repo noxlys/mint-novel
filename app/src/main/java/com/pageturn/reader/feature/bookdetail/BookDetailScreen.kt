@@ -74,7 +74,8 @@ fun BookDetailScreen(
     val apiBase = graph.prefs.apiBase()
     SystemBarAppearance()
 
-    val book = (bookState as? QueryState.Success)?.data
+    // 刷新失败但带旧数据时，章节与阅读入口同样要保留（对应 React Query 保留 data）
+    val book = (bookState as? QueryState.Success)?.data ?: (bookState as? QueryState.Error)?.data
     val chapters = remember(book) { book?.chapters?.filter { it.isOnline } ?: emptyList() }
     val isInteractive = book?.readingMode == 1L
 

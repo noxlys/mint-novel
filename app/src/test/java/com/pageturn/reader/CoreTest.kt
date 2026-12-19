@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -421,5 +422,34 @@ class CoreTest {
         advanceUntilIdle()
         assertEquals(2, calls)
         assertEquals("boom", (result.await() as QueryState.Error).message)
+    }
+
+    @Test
+    fun shelfInvalidatedWhileClosedMustRefetchOnFirstVisitAfterResume() = runTest {
+        val cache = QueryCache(
+            backgroundScope,
+            fetchDispatcher = StandardTestDispatcher(testScheduler),
+            nowMs = { 100_000L },
+        )
+        var serverCount = 0
+        var calls = 0
+        val key = listOf("shelf")
+        val seen = mutableListOf<Int>()
+        fun visitShelf() = backgroundScope.launch {
+            cache.observe(key) { calls++; serverCount }.collect {
+                if (it is QueryState.Success) seen += it.data
+            }
+        }
+        val firstVisit = visitShelf()
+        runCurrent()
+        assertEquals(listOf(0), seen)
+        firstVisit.cancel()
+        runCurrent()
+        serverCount = 1
+        cache.invalidate(key)
+        cache.onAppForeground()
+        visitShelf()
+        runCurrent()
+        assertEquals("After explicit invalidation: calls=$calls, rendered=$seen", 1, seen.last())
     }
 }

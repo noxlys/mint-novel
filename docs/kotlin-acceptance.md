@@ -117,6 +117,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 
 - **改法**：在 `ModalBottomSheet` 和 `Dialog` 的 content 里面再包一层 `DesignDensity { ... }`。之后 `ReaderBottomSheet` 的 maxHeight 直接用窗口内的 density 计算，删掉手算的 scale。
 - **验收**：字号调到 1.3 时，弹层和正文都不变；查词弹层高度与 v2 的差距明显缩小。
+- **状态**：已修复（提交 `bc76356`）。`ReaderBottomSheet` 内容与拖拽条、`UpdateHost` 两个 Dialog 内容都再包一层 `DesignDensity`；`DesignDensity` 改用 `LocalWindowInfo.current.containerSize` 计算缩放。已实测 debug 包在系统字号 1.0 与 1.3 下阅读正文、查词弹层所有文字 bounds 完全一致。
 
 #### B2. 深链进入某个 tab 后，点「首页」回不去
 - **位置**：`app/AppNavHost.kt:58-67`（tab 路由也用普通的 `navigate(startRoute)`）、`:252-275`（`handleTabClick` / `handleHomeTabSelect`）
@@ -166,6 +167,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 
   另外，即使刷新失败，也不应该把已有内容挤开，见 C3。
 - **验收**：重复上面的操作，后端日志里没有新的文章请求。
+- **状态**：已修复（提交 `bc76356`）。`ReaderApp` 监听 `ProcessLifecycleOwner` 的 `onStart` 调用 `QueryCache.onAppForeground()`，从后台回前台每个条目第一次重新订阅跳过一次 staleTime 检查；单测 `queryCacheSkipsStaleOnceAfterForeground` 覆盖。
 
 ---
 
@@ -189,6 +191,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
   - 每次 `observe` 都把 `entry.fetcher` 更新成最新的；
   - fetch 放到 `Dispatchers.Default` 上执行。
 - **验收**：给 `QueryCache` 补单测：重试间隔、重试期间的状态、gc 清理、并发订阅、请求中途被 invalidate。
+- **状态**：已修复（提交 `bc76356`）。重试默认间隔 1000ms、无旧数据重试期间发 Loading、`gcTimeMs` 5 分钟清理空闲条目、每次 `observe` 更新 `entry.fetcher` 为最新订阅者、fetcher 放到 `Dispatchers.Default`、refetch 成功内容相等时复用旧对象（structuralSharing）；新增 8 个 QueryCache 单测覆盖重试间隔/Loading/gc/并发 fetcher/中途 invalidate/前台跳过 stale/structuralSharing。
 
 #### C2. 写操作还没返回就离开页面，后续的缓存失效会丢失
 - **位置**：以下写操作都跑在 `viewModelScope` 里：
@@ -204,6 +207,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
   | 切换版本（`switchVersion`） | `feature/story/StoryCatalogueViewModel.kt:185` |
 - **现象**：请求发出后马上返回上一页（网络慢、请求时间超过约 700ms 的转场时），ViewModel 被清理，协程被取消。OkHttp 的阻塞请求仍然会完成，服务端也已经改了，但后面的 `invalidate` 不会执行，其他页面要等缓存过期（30 秒）并重新进入才会刷新。React 的 `useMutation` 的 `onSuccess` 在页面卸载后照样会执行。
 - **改法**：增加一个应用级的 `mutationScope`（`SupervisorJob` + `Main.immediate`），把“请求 + invalidate”放进去执行；只把 toast、pending 这类界面状态留在 ViewModel。
+- **状态**：已修复（提交 `bc76356`）。`AppGraph.mutationScope` 为应用级作用域；Reader（加生词/保存删除笔记/完成阅读/提交答题/阅读时长）、Wordbook、BookDetail、BookGroupDetail、Bookshelf、MyNotes、Setting、Home、StoryStage（重玩与记录节点/跳转）、StoryCatalogue（切换版本）的写请求与缓存失效均已迁入 `mutationScope`，toast/pending 仍留在 ViewModel。
 
 #### C3. 刷新失败时，已经显示的数据被清掉
 - **位置**：`feature/bookdetail/BookDetailScreen.kt:95-97`；`feature/home/HomeViewModel.kt:39-45`（每日一句、免费书只在 Success 时显示）；`feature/myfile/MyFileScreen.kt:143-158`；`feature/reader/ReaderScreen.kt:1298-1316`（笔记列表）；`feature/story/StoryCatalogueScreen.kt:113-173`

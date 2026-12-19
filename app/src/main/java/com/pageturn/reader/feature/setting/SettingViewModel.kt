@@ -38,7 +38,7 @@ class SettingViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun updateSetting(item: SettingItem) {
         if (_updatePending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _updatePending.value = true
             try {
                 graph.userApi.submitSetting(

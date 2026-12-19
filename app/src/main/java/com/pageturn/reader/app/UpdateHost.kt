@@ -35,6 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pageturn.reader.R
 import com.pageturn.reader.core.update.UpdateManager
+import com.pageturn.reader.designsystem.DesignDensity
 import com.pageturn.reader.designsystem.Tokens
 import com.pageturn.reader.designsystem.components.ToastOverlay
 import com.pageturn.reader.designsystem.noRippleClickable
@@ -65,6 +66,7 @@ private fun UpdatePromptDialog(
         onDismissRequest = onLater,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DesignDensity {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -191,6 +193,7 @@ private fun UpdatePromptDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -200,6 +203,7 @@ private fun UpdateProgressDialog(state: UpdateManager.State.Downloading) {
         onDismissRequest = {},
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        DesignDensity {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -274,6 +278,7 @@ private fun UpdateProgressDialog(state: UpdateManager.State.Downloading) {
                     textAlign = TextAlign.Center,
                 )
             }
+        }
         }
     }
 }

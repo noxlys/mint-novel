@@ -203,7 +203,7 @@ class ReaderViewModel(
     fun addWord(dict: WordDictResult) {
         val current = _sheet.value as? ReaderSheet.Word ?: return
         if (_addWordPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _addWordPending.value = true
             try {
                 val word = dict.word.ifEmpty { current.word }
@@ -233,7 +233,7 @@ class ReaderViewModel(
         if (content.isEmpty() || _saveNotePending.value) return
         val sheet = _sheet.value
         val sentenceId = (sheet as? ReaderSheet.Notes)?.sentenceId?.toString()
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _saveNotePending.value = true
             try {
                 readerApi.addNote(articleId, sentenceId, content)
@@ -251,7 +251,7 @@ class ReaderViewModel(
     }
 
     fun deleteNote(id: Long) {
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             try {
                 readerApi.delNote(id)
                 showToast("笔记已删除")
@@ -266,7 +266,7 @@ class ReaderViewModel(
 
     fun markDone() {
         if (_markDonePending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _markDonePending.value = true
             try {
                 readerApi.submitArticleDone(articleId)
@@ -291,7 +291,7 @@ class ReaderViewModel(
 
     fun submitQuiz(answers: List<Pair<Long, Int>>) {
         if (_submitAnswerPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _submitAnswerPending.value = true
             try {
                 readerApi.submitArticleAnswer(articleId, answers)
@@ -308,7 +308,7 @@ class ReaderViewModel(
 
     fun reportReadingTime(seconds: Long) {
         if (articleId <= 0 || seconds < 3) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             runCatching { readerApi.updateReadingTime(articleId, seconds) }
         }
     }

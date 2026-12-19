@@ -26,7 +26,7 @@ class BookshelfViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun removeBook(bookId: Long) {
         if (_removePending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _removePending.value = true
             try {
                 graph.shelfApi.cancelBookshelfBook(bookId)

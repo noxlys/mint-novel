@@ -49,7 +49,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun switchLevel(readLevel: String) {
         if (_switchPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _switchPending.value = true
             try {
                 graph.homeApi.switchMintDailyLevel(readLevel)

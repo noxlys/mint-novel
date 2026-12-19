@@ -24,11 +24,15 @@ import com.pageturn.reader.core.network.AssetUrls
 import com.pageturn.reader.core.network.OnlineWriteGuard
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -180,19 +184,36 @@ class CoreTest {
 
     // ---------- QueryCache ----------
 
+    private fun testCache(
+        scope: kotlinx.coroutines.CoroutineScope,
+        staleTimeMs: Long = 60_000L,
+        retryCount: Int = 0,
+        retryDelayMs: Long = 1_000L,
+        gcTimeMs: Long = 5 * 60_000L,
+        nowMs: () -> Long = { System.currentTimeMillis() },
+    ) = QueryCache(
+        scope = scope,
+        staleTimeMs = staleTimeMs,
+        retryCount = retryCount,
+        retryDelayMs = retryDelayMs,
+        gcTimeMs = gcTimeMs,
+        fetchDispatcher = Dispatchers.Unconfined,
+        nowMs = nowMs,
+    )
+
     @Test
     fun queryCacheCachesDeduplicatesAndInvalidates() = runTest {
         var calls = 0
-        val cache = QueryCache(this, staleTimeMs = 60_000L, retryCount = 0)
+        val cache = testCache(this)
         val flow = cache.observe(listOf("home", "x")) { calls++; "v$calls" }
 
         val first = async { flow.first { it is QueryState.Success } }
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("v1", (first.await() as QueryState.Success).data)
         assertEquals(1, calls)
 
         val second = async { flow.first { it is QueryState.Success } }
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("v1", (second.await() as QueryState.Success).data)
         assertEquals(1, calls)
 
@@ -201,9 +222,9 @@ class CoreTest {
             cache.observe(listOf("home", "x")) { calls++; "v$calls" }
                 .collect { if (it is QueryState.Success) seen += it.data }
         }
-        advanceUntilIdle()
+        runCurrent()
         cache.invalidate(listOf("home"))
-        advanceUntilIdle()
+        runCurrent()
         assertTrue("应该收到刷新后的 v2，实际：$seen", seen.contains("v2"))
         assertEquals(2, calls)
         job.cancel()
@@ -213,7 +234,7 @@ class CoreTest {
     fun queryCacheKeepsLastDataWhenRefreshFails() = runTest {
         var calls = 0
         var fail = false
-        val cache = QueryCache(this, staleTimeMs = 60_000L, retryCount = 0)
+        val cache = testCache(this)
         val seen = mutableListOf<QueryState<String>>()
         val job = launch {
             cache.observe(listOf("keep")) {
@@ -221,40 +242,179 @@ class CoreTest {
                 if (fail) error("boom") else "v$calls"
             }.collect { seen += it }
         }
-        advanceUntilIdle()
+        runCurrent()
         assertEquals("v1", (seen.last() as QueryState.Success).data)
 
         fail = true
         cache.invalidate(listOf("keep"))
-        advanceUntilIdle()
+        runCurrent()
         val last = seen.last()
         assertTrue(last is QueryState.Error && last.message == "boom" && last.data == "v1")
         job.cancel()
     }
 
     @Test
-    fun queryCacheEmitsEqualDataAgainOnRefetch() = runTest {
-        val cache = QueryCache(this, staleTimeMs = 60_000L, retryCount = 0)
+    fun queryCacheStructuralSharingSkipsEqualResultEmission() = runTest {
+        val cache = testCache(this)
         val hits = mutableListOf<Int>()
         var calls = 0
         val job = launch {
             cache.observe(listOf("same")) { calls++; listOf("a") }
                 .collect { if (it is QueryState.Success) hits += calls }
         }
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, hits.size)
 
         cache.invalidate(listOf("same"))
-        advanceUntilIdle()
-        assertEquals("refetch 返回相等数据时也应再次发射 Success", 2, hits.size)
+        runCurrent()
+        assertEquals("refetch 返回相等数据时沿用旧对象，不应重复发射 Success", 1, hits.size)
         assertEquals(2, calls)
+        job.cancel()
+    }
+
+    @Test
+    fun queryCacheRetryDelayAndLoadingWithoutData() = runTest {
+        val states = mutableListOf<QueryState<String>>()
+        val cache = testCache(this, retryCount = 1, retryDelayMs = 1_000L)
+        var calls = 0
+        val job = launch {
+            cache.observe(listOf("retry")) {
+                calls++
+                error("boom")
+            }.collect { states += it }
+        }
+        runCurrent()
+        assertEquals(1, calls)
+        assertTrue("没有旧数据时重试期间应保持 Loading", states.last() is QueryState.Loading)
+
+        advanceTimeBy(999)
+        runCurrent()
+        assertEquals(1, calls)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, calls)
+        val last = states.last()
+        assertTrue(last is QueryState.Error && last.message == "boom")
+        job.cancel()
+    }
+
+    @Test
+    fun queryCacheGcRemovesIdleEntry() = runTest {
+        var calls = 0
+        val cache = testCache(this, gcTimeMs = 1_000L)
+        val key = listOf("gc")
+
+        var job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals(1, calls)
+        job.cancel()
+        runCurrent()
+
+        advanceTimeBy(500)
+        runCurrent()
+        job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals("gcTime 未到且未过期时应复用缓存", 1, calls)
+        job.cancel()
+        runCurrent()
+
+        advanceTimeBy(1_001)
+        runCurrent()
+        job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals("订阅者归零超过 gcTime 后条目应被清理并重新请求", 2, calls)
+        job.cancel()
+    }
+
+    @Test
+    fun queryCacheUsesLatestSubscriberFetcher() = runTest {
+        val cache = testCache(this)
+        var callsA = 0
+        var callsB = 0
+        val first = launch {
+            cache.observe(listOf("latest")) { callsA++; "fromA" }.collect { }
+        }
+        runCurrent()
+        val seen = mutableListOf<String>()
+        val second = launch {
+            cache.observe(listOf("latest")) { callsB++; "fromB" }.collect {
+                if (it is QueryState.Success) seen += it.data
+            }
+        }
+        runCurrent()
+        cache.invalidate(listOf("latest"))
+        runCurrent()
+        assertEquals("应使用最新订阅者的 fetcher", "fromB", seen.last())
+        assertEquals(1, callsA)
+        assertEquals(1, callsB)
+        first.cancel()
+        second.cancel()
+    }
+
+    @Test
+    fun queryCacheInvalidateCancelsInFlightAndRefetches() = runTest {
+        val cache = testCache(this)
+        val gate = CompletableDeferred<String>()
+        var calls = 0
+        val seen = mutableListOf<String>()
+        val job = launch {
+            cache.observe(listOf("inflight")) {
+                calls++
+                if (calls == 1) gate.await() else "v2"
+            }.collect { if (it is QueryState.Success) seen += it.data }
+        }
+        runCurrent()
+        assertEquals(1, calls)
+        cache.invalidate(listOf("inflight"))
+        runCurrent()
+        assertEquals(2, calls)
+        assertEquals(listOf("v2"), seen)
+        job.cancel()
+    }
+
+    @Test
+    fun queryCacheSkipsStaleOnceAfterForeground() = runTest {
+        var now = 0L
+        var calls = 0
+        val cache = testCache(this, staleTimeMs = 30_000L, gcTimeMs = 600_000L, nowMs = { now })
+        val key = listOf("fg")
+
+        var job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals(1, calls)
+        job.cancel()
+        runCurrent()
+
+        now = 40_000L
+        cache.onAppForeground()
+        job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals("从后台回来的第一次重新订阅不做过期检查", 1, calls)
+        job.cancel()
+        runCurrent()
+
+        job = launch {
+            cache.observe(key) { calls++; "v$calls" }.collect { }
+        }
+        runCurrent()
+        assertEquals("同一前台周期内再次订阅应按 staleTime 刷新", 2, calls)
         job.cancel()
     }
 
     @Test
     fun queryCacheRetriesOnceThenErrors() = runTest {
         var calls = 0
-        val cache = QueryCache(this, retryCount = 1, retryDelayMs = 1)
+        val cache = testCache(this, retryCount = 1, retryDelayMs = 1)
         val result = async {
             cache.observe(listOf("err")) { calls++; error("boom") }.first { it is QueryState.Error }
         }

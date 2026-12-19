@@ -50,7 +50,7 @@ class WordbookViewModel(private val graph: AppGraph) : ViewModel() {
     fun removeSelected() {
         val words = _selected.value.toList()
         if (words.isEmpty() || _batchPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _batchPending.value = true
             try {
                 graph.wordsApi.batchDelStarWords(words)

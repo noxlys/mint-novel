@@ -40,7 +40,7 @@ class BookGroupDetailViewModel(
 
     fun addPackage() {
         if (_addPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _addPending.value = true
             try {
                 graph.shelfApi.addBookshelfPackage(packageId)

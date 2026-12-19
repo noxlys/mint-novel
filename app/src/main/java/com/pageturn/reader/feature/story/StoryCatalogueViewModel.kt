@@ -184,7 +184,7 @@ class StoryCatalogueViewModel(
 
     fun switchVersion(versionId: Long) {
         if (_switchPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _switchPending.value = true
             try {
                 storyApi.switchStoryVersion(bookId, versionId)

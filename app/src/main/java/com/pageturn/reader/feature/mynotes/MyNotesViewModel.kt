@@ -31,7 +31,7 @@ class MyNotesViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun deleteNote(id: Long) {
         if (_deletePending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _deletePending.value = true
             try {
                 graph.readerApi.delNote(id)

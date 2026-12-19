@@ -218,7 +218,7 @@ class StoryStageViewModel(
     }
 
     private fun launchFireAndForget(block: suspend () -> Unit) {
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
@@ -296,7 +296,7 @@ class StoryStageViewModel(
         val startPageId = article.startPageId ?: article.pages.firstOrNull()?.id
         val versionId = (versionsState.value as? QueryState.Success)?.data?.activeVersionId ?: 1L
         val currentBookId = article.bookId.takeIf { it != 0L } ?: bookIdParam
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _replayPending.value = true
             try {
                 storyApi.replayStory(

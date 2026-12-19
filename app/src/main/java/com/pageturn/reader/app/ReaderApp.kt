@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -38,6 +41,9 @@ class AppGraph(context: Context) {
         debugBuild = BuildConfig.DEBUG,
     )
     private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** 写操作（请求 + 缓存失效）使用的应用级作用域：不随页面离开/ViewModel 清理而取消。 */
+    val mutationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val queryCache = QueryCache(cacheScope)
     val readerSettingsStore = ReaderSettingsStore(appContext, cacheScope)
     val updateManager = UpdateManager(
@@ -73,6 +79,11 @@ class ReaderApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                graph.queryCache.onAppForeground()
+            }
+        })
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {

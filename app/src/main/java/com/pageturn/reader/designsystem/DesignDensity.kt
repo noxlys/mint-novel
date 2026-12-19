@@ -3,8 +3,8 @@ package com.pageturn.reader.designsystem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -16,12 +16,17 @@ val LocalDesignScale = compositionLocalOf { 1f }
 @Composable
 fun rawCssPx(value: Float): Dp = (value / LocalDesignScale.current).dp
 
-/** 与 H5 的 1rem = min(屏宽, 450) / 10 对齐：375 个设计单位 = 屏宽。 */
+/**
+ * 与 H5 的 1rem = min(屏宽, 450) / 10 对齐：375 个设计单位 = 屏宽。
+ * 注意：ModalBottomSheet / Dialog 会新建窗口并按窗口重新提供 base density，
+ * 所以弹层内容里必须再包一层 DesignDensity（见 ReaderBottomSheet、UpdateHost）。
+ */
 @Composable
 fun DesignDensity(content: @Composable () -> Unit) {
-    val conf = LocalConfiguration.current
     val base = LocalDensity.current
-    val scale = minOf(conf.screenWidthDp, 450) / 375f
+    val containerWidthPx = LocalWindowInfo.current.containerSize.width
+    val widthDp = if (containerWidthPx > 0) containerWidthPx / base.density else 411f
+    val scale = minOf(widthDp, 450f) / 375f
     CompositionLocalProvider(
         // 外壳设置了 setTextZoom(100)，原生版同样不跟随系统字号
         LocalDensity provides Density(base.density * scale, fontScale = 1f),

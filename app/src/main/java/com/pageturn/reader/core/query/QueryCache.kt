@@ -1,7 +1,9 @@
 package com.pageturn.reader.core.query
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -10,10 +12,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 轻量服务端数据缓存，对应 React 侧 TanStack Query 的默认配置：
- * retry = 1、staleTime = 30s、refetchOnWindowFocus = false。
+ * retry = 1（间隔 1s）、staleTime = 30s、gcTime = 5min、refetchOnWindowFocus = false、
+ * structuralSharing（内容相同时保持旧对象引用）。
  * key 与 React 版保持一致，invalidate(prefix) 按前缀失效并刷新活跃查询。
  * 刷新失败时保留上一次成功的数据（state = Error(message, data)）。
  */
@@ -21,59 +25,95 @@ class QueryCache(
     private val scope: CoroutineScope,
     private val staleTimeMs: Long = 30_000L,
     private val retryCount: Int = 1,
-    private val retryDelayMs: Long = 80L,
+    private val retryDelayMs: Long = 1_000L,
+    private val gcTimeMs: Long = 5 * 60_000L,
+    private val fetchDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
-    /** 每次请求完成都递增 revision，使结构相同的 Success 也能被直接收集者观察到（对齐 React Query 的 refetch 语义）。 */
-    private data class Versioned(
-        val state: QueryState<Any?>,
-        val revision: Long,
-    )
-
     private class Entry(
         val key: List<Any?>,
-        val fetcher: suspend () -> Any?,
-        val state: MutableStateFlow<Versioned>,
+        @Volatile var fetcher: suspend () -> Any?,
+        val state: MutableStateFlow<QueryState<Any?>>,
         val staleTimeMs: Long,
+        var seenForegroundGeneration: Long,
     ) {
-        var revision: Long = 0L
         var lastFetchedAt: Long = 0L
+        var hasFetched: Boolean = false
         var lastData: Any? = null
         var hasData: Boolean = false
         var inFlight: Job? = null
+        var gcJob: Job? = null
         var subscribers: Int = 0
     }
 
     private val entries = linkedMapOf<List<Any?>, Entry>()
     private val lock = Any()
 
+    /** 每次应用从后台回到前台递增，用于让第一次重新订阅跳过一次 staleTime 检查。 */
+    private var foregroundGeneration: Long = 0L
+
+    fun onAppForeground() {
+        synchronized(lock) { foregroundGeneration++ }
+    }
+
     fun <T> observe(
         key: List<Any?>,
         staleTimeMs: Long? = null,
         fetcher: suspend () -> T,
     ): Flow<QueryState<T>> = flow {
+        val fetcherWrapper: suspend () -> Any? = { fetcher() as Any? }
         val entry = synchronized(lock) {
-            entries.getOrPut(key) {
-                @Suppress("UNCHECKED_CAST")
+            val existing = entries[key]
+            val entry = if (existing != null) {
+                // 缓存条目可能比页面活得久：总是换成最新订阅者的 fetcher，避免持有旧 ViewModel
+                existing.fetcher = fetcherWrapper
+                existing.gcJob?.cancel()
+                existing.gcJob = null
+                existing
+            } else {
                 Entry(
                     key = key,
-                    fetcher = { fetcher() as Any? },
-                    state = MutableStateFlow(Versioned(QueryState.Loading, 0L)),
+                    fetcher = fetcherWrapper,
+                    state = MutableStateFlow(QueryState.Loading),
                     staleTimeMs = staleTimeMs ?: this@QueryCache.staleTimeMs,
+                    seenForegroundGeneration = foregroundGeneration,
                 )
             }
+            entries[key] = entry
+            entry.subscribers++
+            entry
         }
-        synchronized(lock) { entry.subscribers++ }
-        val stale = entry.lastFetchedAt == 0L || System.currentTimeMillis() - entry.lastFetchedAt > entry.staleTimeMs
-        if (stale || entry.state.value.state is QueryState.Error<*>) {
-            trigger(entry, force = false)
+
+        val shouldTrigger = synchronized(lock) {
+            val firstAfterForeground = entry.seenForegroundGeneration < foregroundGeneration
+            if (firstAfterForeground) entry.seenForegroundGeneration = foregroundGeneration
+            val expired = !entry.hasFetched || nowMs() - entry.lastFetchedAt > entry.staleTimeMs
+            val stale = !entry.hasFetched || (expired && !firstAfterForeground)
+            stale || (entry.state.value is QueryState.Error && !firstAfterForeground)
         }
+        if (shouldTrigger) trigger(entry, force = false)
+
         try {
-            entry.state.collect { versioned ->
+            entry.state.collect { state ->
                 @Suppress("UNCHECKED_CAST")
-                emit(versioned.state as QueryState<T>)
+                emit(state as QueryState<T>)
             }
         } finally {
-            synchronized(lock) { entry.subscribers-- }
+            synchronized(lock) {
+                entry.subscribers--
+                if (entry.subscribers <= 0) {
+                    entry.gcJob?.cancel()
+                    entry.gcJob = scope.launch {
+                        delay(gcTimeMs)
+                        synchronized(lock) {
+                            if (entry.subscribers <= 0 && entries[entry.key] === entry) {
+                                entry.inFlight?.cancel()
+                                entries.remove(entry.key)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -81,32 +121,40 @@ class QueryCache(
         synchronized(lock) {
             if (!force && entry.inFlight?.isActive == true) return
             entry.inFlight?.cancel()
+            if (!entry.hasData) {
+                entry.state.value = QueryState.Loading
+            }
             entry.inFlight = scope.launch {
                 var attempt = 0
                 while (true) {
                     try {
-                        val result = entry.fetcher()
-                        entry.lastFetchedAt = System.currentTimeMillis()
-                        entry.lastData = result
-                        entry.hasData = true
-                        entry.revision += 1
-                        entry.state.value = Versioned(QueryState.Success(result), entry.revision)
+                        val result = withContext(fetchDispatcher) { entry.fetcher() }
+                        val stored = synchronized(lock) {
+                            if (entry.hasData && result == entry.lastData) {
+                                entry.lastData
+                            } else {
+                                entry.lastData = result
+                                entry.hasData = true
+                                result
+                            }
+                        }
+                        entry.lastFetchedAt = nowMs()
+                        entry.hasFetched = true
+                        entry.state.value = QueryState.Success(stored)
                         return@launch
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         if (attempt < retryCount) {
                             attempt++
+                            // 没有旧数据时，重试期间回到 loading（界面显示骨架屏而不是停在错误页）
+                            if (!entry.hasData) entry.state.value = QueryState.Loading
                             delay(retryDelayMs)
                             continue
                         }
-                        entry.revision += 1
-                        entry.state.value = Versioned(
-                            QueryState.Error(
-                                message = e.message ?: "加载失败，请稍后重试",
-                                data = if (entry.hasData) entry.lastData else null,
-                            ),
-                            entry.revision,
+                        entry.state.value = QueryState.Error(
+                            message = e.message ?: "加载失败，请稍后重试",
+                            data = if (entry.hasData) entry.lastData else null,
                         )
                         return@launch
                     }
@@ -132,7 +180,10 @@ class QueryCache(
     /** 仅用于测试：清空全部缓存。 */
     fun clear() {
         synchronized(lock) {
-            entries.values.forEach { it.inFlight?.cancel() }
+            entries.values.forEach {
+                it.inFlight?.cancel()
+                it.gcJob?.cancel()
+            }
             entries.clear()
         }
     }

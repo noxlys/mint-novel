@@ -60,7 +60,7 @@ class BookDetailViewModel(
 
     fun addShelf() {
         if (_shelfPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _shelfPending.value = true
             try {
                 graph.shelfApi.addBookshelfBook(bookId)
@@ -79,7 +79,7 @@ class BookDetailViewModel(
 
     fun removeShelf() {
         if (_shelfPending.value) return
-        viewModelScope.launch {
+        graph.mutationScope.launch {
             _shelfPending.value = true
             try {
                 graph.shelfApi.cancelBookshelfBook(bookId)

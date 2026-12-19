@@ -349,3 +349,17 @@ cd server && DB_PATH=/tmp/reader-e2e.db APK_PATH=/tmp/upd/app.apk APK_META_PATH=
 - **release**：`./gradlew assembleRelease` 通过，`2,492,856` 字节（约 2.38 MiB，≤ 5 MB）。
 - **兼容性**：API 26 模拟器冒烟通过（首页/阅读器/互动小说/`.ReaderActivity` 别名）；API 29 模拟器验证粗体正常；真机未覆盖（本机无真机，A2 真机桌面升级待补）。
 - **遗留**：D2 其余纯 UI ViewModel 单测、D3 Roborazzi、D8 后端 path_detail 真实持久化 + 对应 e2e、D7 真机验证。
+
+---
+
+## 8. 第二次复验（2026-12-19）修复记录
+
+基线 `0c4bf5a` 的复验报告问题处理（提交 `dbf6eb7`）：
+
+1. **单词本 hero 闪退（P0）**：`WordbookScreen` 的 LazyColumn 页头 key 改为 `wordbook-hero`，单词行 key 改为 `word-${item.id}-${item.word}-$index`；新增 `wordbookHeroScrollAndDeleteFlow`（收藏 hero、滚动到 hero、选择删除、普通单词仍保留）通过。
+2. **书架主动失效被跳过（P1）**：`QueryCache` 条目新增独立 `invalidated` 标记；`invalidate` 置位且不受回前台首次订阅跳过 stale 的影响，成功刷新后才清除；在 `CoreTest` 加入与 `evidence/AcceptanceCacheTest.kt` 等价的回归单测并通过。
+3. **书籍详情刷新失败丢目录/入口（P1）**：`BookDetailScreen` 统一从 `Success`/`Error.data` 提取书籍数据再派生章节与阅读类型；新增 `bookDetailRefreshFailureKeepsContentFlow`（写成功后详情 503，错误提示出现时「开始阅读」和「目录」仍在）通过。
+4. **运行中推荐页深链被忽略（P2）**：`AppNavHost` 区分冷启动与 `deepLinkToken>0` 的运行中深链；运行中收到 `/` 或 `/free-read/recommend` 执行 `handleTabClick(Home)`；新增 `warmRecommendDeepLinkSwitchesHomeFlow` 与纯函数单测通过。
+5. **网页更新入口**：`WebShellActivity` 在 release 中不再检查/下载/安装更新（统一由原生 `UpdateManager` 负责），仅 debug 保留；评估与建议见 `docs/kotlin-signing-security.md`（未输出口令、未改密钥、未重写历史）。
+6. **K3 续读验证**：新增 `storyResumeFromProgressSavingBackendFlow`，在 androidTest 的**可保存进度测试后端**（`TestBackendServer` 记录 `record_node` 的 pageId 并在 `path_detail` 返回 pathNodes）上验证：目录→第 1 页→第 2 页→返回目录显示「继续故事」→再次进入停在第 2 页。结论仅适用于该测试后端；项目自带 `server/server.js` 仍不持久化 `path_detail`（未改后端范围），需后端补齐后再对真实服务验收。
+7. **验证结果**：`./gradlew testDebugUnitTest` 87 个通过；`cd ui && npm test` 62 个通过；`./gradlew lintDebug` 通过；`./gradlew connectedDebugAndroidTest` 7 条流程通过；`./gradlew assembleRelease` 通过，包体 2,486,920 字节。D1/D6 覆盖限制、D2 其余 ViewModel 单测、D3 Roborazzi、D7 真机仍为遗留项（见上文标注）。

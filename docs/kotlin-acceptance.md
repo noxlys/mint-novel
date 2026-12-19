@@ -268,12 +268,12 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 
 | # | 方案要求 | 现状 | 建议 |
 |---|---|---|---|
-| D1 | §7 端到端测试：用 Compose UI Test 覆盖 3 条流程 | 没有 `androidTest` 目录 | 补上 3 条：首页→文章→查词→加生词→单词本→删除；互动小说通关；书架加入与移除 |
-| D2 | §6 第 3 步：每个 ViewModel 都写单测 | 0 个 ViewModel 测试；`AppPrefs`、`UpdateManager`、导航和返回逻辑也都没有测试 | 优先补 `StoryStageViewModel`、`ReaderViewModel`、导航返回逻辑的测试 |
+| D1 | §7 端到端测试：用 Compose UI Test 覆盖 3 条流程 | 没有 `androidTest` 目录 | 补上 3 条：首页→文章→查词→加生词→单词本→删除；互动小说通关；书架加入与移除。**状态：已修复（`f2e0e5e`）**，新增 `androidTest/AppFlowTest.kt` 与假后端 `TestBackendServer.kt`，3 条已在 Pixel_API_36 上 `connectedDebugAndroidTest` 通过 |
+| D2 | §6 第 3 步：每个 ViewModel 都写单测 | 0 个 ViewModel 测试；`AppPrefs`、`UpdateManager`、导航和返回逻辑也都没有测试 | 优先补 `StoryStageViewModel`、`ReaderViewModel`、导航返回逻辑的测试。**状态：已修复优先项（`f2e0e5e`）**，新增 `ViewModelTest` 覆盖 StoryStage（空 id/可见才上报且失效 path）、Reader（空 id/临时状态重置）、AppPrefs release/debug、更新 host/sha256、导航返回纯函数；其余纯 UI ViewModel 单测仍可后续补 |
 | D3 | §7 Roborazzi 截图回归 | 没有接入 | 先给 designsystem 组件和阅读器段落录基准图 |
-| D4 | §7 每次提交都跑 lint 和测试 | 没有 CI | 加一个 GitHub Actions：`./gradlew lintDebug testDebugUnitTest` 加 `cd ui && npm test` |
-| D5 | §4.4 golden 契约测试要能发现两端跑偏 | `app/src/test/.../TestFixtures.kt:23-36` 的假接口不管请求什么都返回同一份 fixture，接口名、query key、请求方法都没校验，写错接口名也能通过；每个接口只有一份正常数据的 fixture，几乎没有覆盖字符串 id 这类边界；`getWeeklyStatDetail`、`getUserStatDetailTotal`、`getAdvMaterial`、`getBookMallTags`、`getBookInfo` 两端都没有 golden | 假接口按 `action` 路由并断言请求方法；补边界 fixture 和这 5 个 golden |
-| D6 | §6 第 4 步：先用 `@Preview` 把四种状态做出来 | 一个 `@Preview` 都没有 | 至少给 designsystem 组件和每个页面的四种状态加上预览，方便以后用 Android Studio 维护 |
+| D4 | §7 每次提交都跑 lint 和测试 | 没有 CI | 加一个 GitHub Actions：`./gradlew lintDebug testDebugUnitTest` 加 `cd ui && npm test`。**状态：已修复（`f2e0e5e`）**，新增 `.github/workflows/ci.yml` |
+| D5 | §4.4 golden 契约测试要能发现两端跑偏 | `app/src/test/.../TestFixtures.kt:23-36` 的假接口不管请求什么都返回同一份 fixture，接口名、query key、请求方法都没校验，写错接口名也能通过；每个接口只有一份正常数据的 fixture，几乎没有覆盖字符串 id 这类边界；`getWeeklyStatDetail`、`getUserStatDetailTotal`、`getAdvMaterial`、`getBookMallTags`、`getBookInfo` 两端都没有 golden | 假接口按 `action` 路由并断言请求方法；补边界 fixture 和这 5 个 golden。**状态：已修复（`f2e0e5e`）**：`TestFixtures.routingClient/apiClient` 按 action 路由并断言 GET，未知 action 直接失败；新增上述 5 个 golden + `boundary_book_mall_tags` 边界 fixture（字符串/数字 id、空名过滤），React `npm run golden` 已重新生成，两端测试通过 |
+| D6 | §6 第 4 步：先用 `@Preview` 把四种状态做出来 | 一个 `@Preview` 都没有 | 至少给 designsystem 组件和每个页面的四种状态加上预览，方便以后用 Android Studio 维护。**状态：已修复（`f2e0e5e`）**：`ComponentPreviews.kt` 覆盖 NavBar/Empty/ErrorView/Skeleton/Toast，`PageStatePreviews.kt` 通过 `PreviewParameter` 为 17 个页面提供 Loading/Empty/Error/Content 四态预览（页面内容态为设计系统占位脚手架） |
 | D7 | §7 兼容性：API 26 模拟器、API 36 模拟器、一台真机 | 只测了 API 36 模拟器 | 下载 `system-images;android-26;google_apis;arm64-v8a` 跑一遍冒烟；再找一台真机，最好是国产系统，顺便验证 A2 |
 | D8 | §5 K3 验收：再次进入时接着上次进度 | 没有端到端验证过，因为本地后端的 `interactive_story/path_detail` 是写死的；另外还有 C4 第 5 条那个 bug | 让 `server.js` 真正记录路径，再补一条 e2e |
 | D9 | §9 第 2 条：系统字号 K5 再评估 | 没有评估；现在正文不跟随，弹层却跟随（B1） | 先修 B1 统一成“不跟随”；之后再决定是否支持大字号（无障碍） |

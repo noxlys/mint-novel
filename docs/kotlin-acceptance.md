@@ -363,3 +363,18 @@ cd server && DB_PATH=/tmp/reader-e2e.db APK_PATH=/tmp/upd/app.apk APK_META_PATH=
 5. **网页更新入口**：`WebShellActivity` 在 release 中不再检查/下载/安装更新（统一由原生 `UpdateManager` 负责），仅 debug 保留；评估与建议见 `docs/kotlin-signing-security.md`（未输出口令、未改密钥、未重写历史）。
 6. **K3 续读验证**：新增 `storyResumeFromProgressSavingBackendFlow`，在 androidTest 的**可保存进度测试后端**（`TestBackendServer` 记录 `record_node` 的 pageId 并在 `path_detail` 返回 pathNodes）上验证：目录→第 1 页→第 2 页→返回目录显示「继续故事」→再次进入停在第 2 页。结论仅适用于该测试后端；项目自带 `server/server.js` 仍不持久化 `path_detail`（未改后端范围），需后端补齐后再对真实服务验收。
 7. **验证结果**：`./gradlew testDebugUnitTest` 87 个通过；`cd ui && npm test` 62 个通过；`./gradlew lintDebug` 通过；`./gradlew connectedDebugAndroidTest` 7 条流程通过；`./gradlew assembleRelease` 通过，包体 2,486,920 字节。D1/D6 覆盖限制、D2 其余 ViewModel 单测、D3 Roborazzi、D7 真机仍为遗留项（见上文标注）。
+
+---
+
+## 9. 第三次复验（2026-12-19）修复记录
+
+基线 `99b9955` 的复验遗留处理（代码提交 `d47ab9b`）：
+
+1. **迟到响应清掉主动失效（P1 回归）**：`QueryCache` 条目新增 `invalidationEpoch`；`invalidate` 递增 epoch 并取消在途旧请求，成功结果提交前校验 epoch，旧响应既不会清除 `invalidated` 也不会回写旧状态。原样纳入 `LateShelfResponseTest`，并补「重新订阅早于旧响应完成」第二种时序，两种时序均通过；前台普通跳过 stale 行为保持不变。
+2. **K3 续读（不改后端）**：设备已确认进度按「服务 apiBase + 章节 articleId + 版本 versionId」隔离，仅在 `record_node` 成功后写入，服务端 `path_detail` 无有效 `pathNodes` 时兜底；显式 `pageId` 和服务端有效进度优先；重玩成功清理进度。React 先实现 `storyProgress.ts` + hooks 并重建 `web-v2`，Kotlin 同步 `StoryProgressStore`/`StoryStageViewModel`/`StoryCatalogueScreen`/`StoryEngine`。已验证：
+   - 项目自带 `server/server.js`（`path_detail` 仍只返回入口、`pathNodes=[]`）：在自有 `emulator-5556` 上从目录进入、读到第 2 页（42726）→ 返回目录显示「继续故事」→ 再进入停在第 2 页；`am force-stop` 重启 App 后仍显示「继续故事」并停在第 2 页。
+   - androidTest 双覆盖：`storyResumeFromProgressSavingBackendFlow`（清掉设备进度，验证服务端保存进度路径）与 `storyResumeWithNonPersistingServerUsesDeviceProgressFlow`（模拟项目服务不持久化，验证客户端设备进度 + Activity 重启恢复）均通过。
+3. **进度写入时序**：新增 `StoryProgressWriter`（React `StoryProgressWriter` 类与 Kotlin 同名类一致），`record_node` 请求开始取递增 token，仅最新 token 可写入，重玩 `clear` 递增序列使在途旧响应失效；补 React 2 个时序测试与 Kotlin `storyProgressWriterIgnoresLateOldResponse`、`storyProgressWriterClearInvalidatesInFlightOldResponse`、`storyStageReplayClearsDeviceProgress` 单测。本地存储改 `apply()` 异步写入，不在主线程同步 `commit`。
+4. **目录本机兜底不抢显式 pageId**：React `useStoryCataloguePage` 拆出 `serverResumePageId`，`handleEnter` 只用服务端进度作为显式 `pageId`；Kotlin `StoryCatalogueScreen.enterStory` 同样只传 `serverResumePageId`，本机进度仅用于按钮文案兜底，正文页等 path 查询结束后按「显式 → 服务端 pathNodes → 设备进度 → 章节入口」决定初始页。
+5. **详情刷新失败后的书架按钮**：React `useBookDetailPage` 与 Kotlin `BookDetailViewModel` 维护已确认写入结果 `confirmedShelf`，详情刷新失败保留旧章节时仍显示「移出书架」且不显示旧的可点击「加入书架」；刷新成功后清除确认态与服务端数据对齐；androidTest `bookDetailRefreshFailureKeepsContentFlow` 增补断言并通过。
+6. **自动化**：`./gradlew testDebugUnitTest`（含 `LateShelfResponseTest` 及全部单测）通过；`cd ui && npm test` 67 个通过；`./gradlew lintDebug` 通过；8 条 `AppFlowTest` 在自有 `emulator-5556` 通过（未触碰 `emulator-5584`）。最终 release 产物在所有代码与文档提交后重新构建，Git 版本、大小与 sha256 见交付回复。

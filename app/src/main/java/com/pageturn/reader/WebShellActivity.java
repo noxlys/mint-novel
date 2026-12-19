@@ -54,7 +54,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class ReaderActivity extends Activity {
+public class WebShellActivity extends Activity {
 
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String ASSET_ROOT = "web-v2";
@@ -80,16 +80,22 @@ public class ReaderActivity extends Activity {
     };
 
     private void resolveApiBase() {
-        String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
-        if (fromIntent != null && !fromIntent.trim().isEmpty()) {
-            apiBase = fromIntent.trim();
-            getSharedPreferences("reader", MODE_PRIVATE).edit().putString("api_base", apiBase).apply();
+        android.content.SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
+        if (!BuildConfig.DEBUG) {
+            // release 包不接受外部传入的 api_base，也不使用旧版可能被外部写入的地址
+            apiBase = DEFAULT_API_BASE;
+            prefs.edit().putString("api_base", apiBase).apply();
         } else {
-            android.content.SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
-            apiBase = prefs.getString("api_base", DEFAULT_API_BASE);
-            if (LEGACY_API_BASE.equals(apiBase)) {
-                apiBase = DEFAULT_API_BASE;
+            String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
+            if (fromIntent != null && !fromIntent.trim().isEmpty()) {
+                apiBase = fromIntent.trim();
                 prefs.edit().putString("api_base", apiBase).apply();
+            } else {
+                apiBase = prefs.getString("api_base", DEFAULT_API_BASE);
+                if (LEGACY_API_BASE.equals(apiBase)) {
+                    apiBase = DEFAULT_API_BASE;
+                    prefs.edit().putString("api_base", apiBase).apply();
+                }
             }
         }
         while (apiBase.endsWith("/")) {
@@ -730,7 +736,7 @@ public class ReaderActivity extends Activity {
                             updateDownloading = false;
                             promptedVersionCode = 0L;
                             progress.dismiss();
-                            Toast.makeText(ReaderActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                            Toast.makeText(WebShellActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
                 }

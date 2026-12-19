@@ -14,8 +14,8 @@
 - **阅读**：文章正文、句子翻译、重点词标注、点击查词（音标 + 释义）、加入生词本、笔记、书架
 - **单词本**：收藏单词数统计、单词列表、移除
 - **互动小说**：列表 → 目录 → 对话/旁白 → 结局 → 阅读完成总结
-- **Kotlin + Compose 原生界面**：17 个路由全部原生实现（`app/src/main/java/com/pageturn/reader/`）；默认入口为 `MainActivity`
-- **H5 兜底入口**：React 版源码在 `ui/`，构建产物在 `assets/web-v2/`；如需对照网页版，可用 `adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web`
+- **Kotlin + Compose 原生界面**：17 个路由全部原生实现（`app/src/main/java/com/pageturn/reader/`）；桌面入口组件名为 `.ReaderActivity`（`activity-alias`，指向 `MainActivity`）
+- **H5 兜底入口**：React 版源码在 `ui/`，构建产物在 `assets/web-v2/`；如需对照网页版，可用 `adb shell am start -n com.pageturn.reader/.WebShellActivity --es ui web`（桌面入口组件名仍为 `.ReaderActivity`，现为指向 `MainActivity` 的 `activity-alias`）
 - **应用内更新**：原生 `UpdateManager` + Compose 弹窗，前台每 30 秒检查 `/api/app/version`
 - **自建后端**：书籍、文章、词典、生词、笔记、互动小说数据都在本地 SQLite
 
@@ -30,7 +30,7 @@ mint-novel/
 │       │   ├── reader/data/     接口与 mapper
 │       │   ├── reader/core/     网络、缓存、设置、更新
 │       │   └── app/             MainActivity、路由、导航、主题
-│       ├── java/.../ReaderActivity.java   WebView 外壳（兜底入口）
+│       ├── java/.../WebShellActivity.java  WebView 外壳（兜底入口）
 │       ├── res/               图标、主题、字符串
 │       └── assets/web-v2/     内置 H5 离线包（ui/ 构建产物）
 ├── ui/                        React H5 源码（规格与兜底；含 golden 测试）
@@ -84,16 +84,17 @@ python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
   adb shell am start -n com.pageturn.reader/.app.MainActivity
   ```
 
-- **临时指定其他后端**（会持久化记住）：
+- **临时指定其他后端**（仅 debug 包有效，会持久化记住）：
 
   ```sh
+  # 仅 debug 包接受外部传入的 api_base（release 包忽略并使用默认线上后端）
   adb shell am start -n com.pageturn.reader/.app.MainActivity --es api_base http://192.168.1.100:8787
   ```
 
 - **打开网页版对照 / 兜底**：
 
   ```sh
-  adb shell am start -n com.pageturn.reader/.ReaderActivity --es ui web --es api_base http://192.168.1.100:8787
+  adb shell am start -n com.pageturn.reader/.WebShellActivity --es ui web --es api_base http://192.168.1.100:8787
   ```
   网页版页面按旧方式访问；原生页面统一由 `MainActivity` 承载。
 
@@ -110,6 +111,17 @@ export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-36、build-
 与 React 侧的 mapper 契约测试：修改 `ui/src/api/*.ts` 后，在 `ui/` 下执行 `npm run golden` 重新生成 `ui/src/api/__golden__/*.golden.json`，再跑 `./gradlew testDebugUnitTest` 校验 Kotlin 端输出一致。
 
 发布签名配置位于根目录 `keystore.properties`，密钥库为 `release/mint-novel-release.jks`（alias：`mintnovel`，有效期 10000 天）。`assembleRelease` 会自动使用该签名；证书 SHA-256：`0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。
+
+## 发版清单
+
+发版前逐项确认（对应验收报告 A1–A3）：
+
+1. **版本号**：`app/build.gradle` 的 `versionCode` 每次发布必须递增（当前 `2`，`versionName 0.1.0`）；老用户靠 `versionCode` 判断是否有更新。
+2. **启动入口组件名不能变**：桌面 `LAUNCHER` 固定在 `.ReaderActivity`（`activity-alias` → `MainActivity`）；`WebShellActivity` 只作为网页兜底/调试入口。不要改别名或把 `LAUNCHER` 移走。
+3. **签名**：使用 `keystore.properties` 指定的 `release/mint-novel-release.jks`；证书 SHA-256 应为 `0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。客户端安装更新前会校验下载包签名与当前安装一致。
+4. **后端 `apk.json`**：`versionCode` 与包内一致、`sha256` 填 `shasum -a 256 app-release.apk` 的结果（客户端会校验 sha256、文件大小、包名与 versionCode；sha256 不匹配会拒绝安装）；`apkUrl` 只允许与 `apiBase` 同 host。
+5. **后端地址**：release 包忽略外部传入的 `--es api_base`，始终使用默认 `http://193.112.22.24:8787`；本地联调请用 debug 包。
+6. **验证**：`./gradlew lintDebug testDebugUnitTest`、`cd ui && npm test`、`./gradlew assembleRelease` 全部通过，包体 ≤ 5 MB。
 
 ## 已去除的内容
 

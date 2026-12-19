@@ -3,6 +3,8 @@ package com.pageturn.reader.core.update
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -49,6 +51,7 @@ class UpdateManager(
             val apkUrl: String,
             val expectedSize: Long,
             val currentVersionName: String,
+            val sha256: String = "",
         ) : State
 
         data class Downloading(
@@ -74,12 +77,19 @@ class UpdateManager(
     private var promptedVersionCode = 0L
     private var updateDownloading = false
     private var pendingApk: File? = null
+    private var pendingVersionCode: Long = 0L
 
     fun onForeground() {
         if (pendingApk != null && canInstallPackages()) {
-            val apk = pendingApk
+            val apk = pendingApk!!
             pendingApk = null
-            doInstallApk(apk!!)
+            try {
+                verifyApkFile(apk, pendingVersionCode)
+                doInstallApk(apk)
+            } catch (e: Exception) {
+                apk.delete()
+                showToast("更新安装失败：${e.message}")
+            }
             return
         }
         startCheckLoop()
@@ -125,6 +135,9 @@ class UpdateManager(
         val notes = data["notes"].strictString()
         val apkUrl = data["apkUrl"].strictString("/apk")
         val expectedSize = data["size"].jsLong()
+        val sha256 = data["sha256"].strictString("")
+        val baseUrl = base
+        val trustedApkUrl = resolveTrustedApkUrl(baseUrl, apkUrl) ?: return
 
         val info = runCatching {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0)
@@ -140,6 +153,7 @@ class UpdateManager(
                 apkUrl = apkUrl,
                 expectedSize = expectedSize,
                 currentVersionName = currentName,
+                sha256 = sha256,
             )
         }
     }
@@ -170,7 +184,7 @@ class UpdateManager(
             val apkFile = withContext(Dispatchers.IO) { downloadApk(prompt) }
             updateDownloading = false
             _state.value = State.Idle
-            installApk(apkFile)
+            installApk(apkFile, prompt.versionCode)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -182,11 +196,8 @@ class UpdateManager(
     }
 
     private fun downloadApk(prompt: State.Prompt): File {
-        var fullUrl = prompt.apkUrl
-        if (!fullUrl.startsWith("http://") && !fullUrl.startsWith("https://")) {
-            val base = apiBase().trimEnd('/')
-            fullUrl = base + if (fullUrl.startsWith("/")) fullUrl else "/$fullUrl"
-        }
+        val fullUrl = resolveTrustedApkUrl(apiBase(), prompt.apkUrl)
+            ?: throw IOException("更新地址不可信")
         val request = Request.Builder().url(fullUrl).get().build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
@@ -216,10 +227,60 @@ class UpdateManager(
             }
             input.close()
             if (prompt.expectedSize > 0 && apkFile.length() != prompt.expectedSize) {
+                apkFile.delete()
                 throw IOException("文件大小不一致")
+            }
+            if (prompt.sha256.isNotBlank()) {
+                val actual = sha256File(apkFile)
+                if (!actual.equals(prompt.sha256.trim(), ignoreCase = true)) {
+                    apkFile.delete()
+                    throw IOException("SHA-256 校验失败")
+                }
             }
             return apkFile
         }
+    }
+
+    /** 安装前校验下载包：包名、versionCode 与签名证书必须与本机应用一致。 */
+    private fun verifyApkFile(apkFile: File, expectedVersionCode: Long) {
+        val pm = appContext.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archive = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            ?: throw IOException("安装包无法解析")
+        if (archive.packageName != appContext.packageName) {
+            throw IOException("包名不一致")
+        }
+        val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archive.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archive.versionCode.toLong()
+        }
+        if (expectedVersionCode > 0 && archiveCode != expectedVersionCode) {
+            throw IOException("版本号不一致")
+        }
+        val archiveSigners = signerDigests(archive)
+        val installed = pm.getPackageInfo(appContext.packageName, flags)
+        val installedSigners = signerDigests(installed)
+        if (archiveSigners.isEmpty() || archiveSigners != installedSigners) {
+            throw IOException("签名校验失败")
+        }
+    }
+
+    private fun signerDigests(info: PackageInfo): Set<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signing = info.signingInfo ?: return emptySet()
+            val sigs = signing.apkContentsSigners ?: signing.signingCertificateHistory ?: return emptySet()
+            return sigs.map { sha256Hex(it.toByteArray()) }.toSet()
+        }
+        @Suppress("DEPRECATION")
+        val sigs = info.signatures ?: return emptySet()
+        return sigs.map { sha256Hex(it.toByteArray()) }.toSet()
     }
 
     private fun canInstallPackages(): Boolean {
@@ -230,9 +291,11 @@ class UpdateManager(
         }
     }
 
-    private fun installApk(apkFile: File) {
+    private fun installApk(apkFile: File, expectedVersionCode: Long) {
+        verifyApkFile(apkFile, expectedVersionCode)
         if (!canInstallPackages()) {
             pendingApk = apkFile
+            pendingVersionCode = expectedVersionCode
             try {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

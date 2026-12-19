@@ -9,7 +9,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.svg.SvgDecoder
 import com.pageturn.reader.BuildConfig
-import com.pageturn.reader.ReaderActivity
+import com.pageturn.reader.WebShellActivity
 import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.prefs.AppPrefs
 import com.pageturn.reader.core.prefs.ReaderSettingsStore
@@ -57,7 +57,7 @@ class AppGraph(context: Context) {
 
     /** 过渡期兜底：原生尚未实现的页面交给 v2 网页版（force_web 不改变用户的版本开关）。 */
     fun openWeb(context: Context, path: String) {
-        val intent = Intent(context, ReaderActivity::class.java).apply {
+        val intent = Intent(context, WebShellActivity::class.java).apply {
             putExtra("force_web", true)
             putExtra("api_base", prefs.apiBase())
             putExtra("start_hash", path)

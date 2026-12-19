@@ -259,6 +259,7 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 - **深链进入互动小说后，返回栈的根是 HomeStory**（`app/AppNavHost.kt:60-64`）。这之后在推荐页按返回，会回到 HomeStory，而不是退出。实现方是有意这样对齐 React 的，但和方案 §4.3 不一致，需要拍板：要么保留并改方案，要么改成在下面补一层 Recommend。
   - **状态**：已拍板保留 React 语义（深链 stage/catalogue 后左上返回与系统返回都回 HomeStory），方案 §4.3 已同步更新（见 E4）。
 - **Android 10–13 上粗体可能不生效。** `designsystem/Theme.kt:43-83` 把同一个 `NotoSansCJK-Regular.ttc` 同时标成 Medium、SemiBold、Bold，依赖字体的字重轴；Android 14 之前的系统字体可能没有这个轴。需要用 API 29–33 的模拟器确认。
+  - **状态**：已在 API 29（Android 10）模拟器实测，标题等粗体字重正常生效；API 26 走 `Typeface.create("sans-serif", BOLD)` 回退且冒烟通过，无需改代码。
 - **笔记输入框的文字存在 ViewModel 的 StateFlow 里**（`ReaderScreen.kt:1321-1323`）。用拼音输入法时可能丢字；而且 `take(500)` 是在输入法背后静默截断。改法：改用 `rememberTextFieldState` 加 `maxLength`。
   - **状态**：已修复（提交 `0df79d3`）。笔记输入改用 `rememberTextFieldState()` + `InputTransformation.maxLength(500)` + `TextFieldDecorator`，移除 ViewModel 的 noteContent；保存成功后用 tick 清空输入框。
 
@@ -270,13 +271,13 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 |---|---|---|---|
 | D1 | §7 端到端测试：用 Compose UI Test 覆盖 3 条流程 | 没有 `androidTest` 目录 | 补上 3 条：首页→文章→查词→加生词→单词本→删除；互动小说通关；书架加入与移除。**状态：已修复（`f2e0e5e`）**，新增 `androidTest/AppFlowTest.kt` 与假后端 `TestBackendServer.kt`，3 条已在 Pixel_API_36 上 `connectedDebugAndroidTest` 通过 |
 | D2 | §6 第 3 步：每个 ViewModel 都写单测 | 0 个 ViewModel 测试；`AppPrefs`、`UpdateManager`、导航和返回逻辑也都没有测试 | 优先补 `StoryStageViewModel`、`ReaderViewModel`、导航返回逻辑的测试。**状态：已修复优先项（`f2e0e5e`）**，新增 `ViewModelTest` 覆盖 StoryStage（空 id/可见才上报且失效 path）、Reader（空 id/临时状态重置）、AppPrefs release/debug、更新 host/sha256、导航返回纯函数；其余纯 UI ViewModel 单测仍可后续补 |
-| D3 | §7 Roborazzi 截图回归 | 没有接入 | 先给 designsystem 组件和阅读器段落录基准图 |
+| D3 | §7 Roborazzi 截图回归 | 没有接入 | 先给 designsystem 组件和阅读器段落录基准图。**本轮未做（遗留）**：当前环境未引入 Roborazzi 依赖/基准图，已改用 §6 的模拟器同屏像素对照 + androidTest 流程覆盖 |
 | D4 | §7 每次提交都跑 lint 和测试 | 没有 CI | 加一个 GitHub Actions：`./gradlew lintDebug testDebugUnitTest` 加 `cd ui && npm test`。**状态：已修复（`f2e0e5e`）**，新增 `.github/workflows/ci.yml` |
 | D5 | §4.4 golden 契约测试要能发现两端跑偏 | `app/src/test/.../TestFixtures.kt:23-36` 的假接口不管请求什么都返回同一份 fixture，接口名、query key、请求方法都没校验，写错接口名也能通过；每个接口只有一份正常数据的 fixture，几乎没有覆盖字符串 id 这类边界；`getWeeklyStatDetail`、`getUserStatDetailTotal`、`getAdvMaterial`、`getBookMallTags`、`getBookInfo` 两端都没有 golden | 假接口按 `action` 路由并断言请求方法；补边界 fixture 和这 5 个 golden。**状态：已修复（`f2e0e5e`）**：`TestFixtures.routingClient/apiClient` 按 action 路由并断言 GET，未知 action 直接失败；新增上述 5 个 golden + `boundary_book_mall_tags` 边界 fixture（字符串/数字 id、空名过滤），React `npm run golden` 已重新生成，两端测试通过 |
 | D6 | §6 第 4 步：先用 `@Preview` 把四种状态做出来 | 一个 `@Preview` 都没有 | 至少给 designsystem 组件和每个页面的四种状态加上预览，方便以后用 Android Studio 维护。**状态：已修复（`f2e0e5e`）**：`ComponentPreviews.kt` 覆盖 NavBar/Empty/ErrorView/Skeleton/Toast，`PageStatePreviews.kt` 通过 `PreviewParameter` 为 17 个页面提供 Loading/Empty/Error/Content 四态预览（页面内容态为设计系统占位脚手架） |
-| D7 | §7 兼容性：API 26 模拟器、API 36 模拟器、一台真机 | 只测了 API 36 模拟器 | 下载 `system-images;android-26;google_apis;arm64-v8a` 跑一遍冒烟；再找一台真机，最好是国产系统，顺便验证 A2 |
-| D8 | §5 K3 验收：再次进入时接着上次进度 | 没有端到端验证过，因为本地后端的 `interactive_story/path_detail` 是写死的；另外还有 C4 第 5 条那个 bug | 让 `server.js` 真正记录路径，再补一条 e2e |
-| D9 | §9 第 2 条：系统字号 K5 再评估 | 没有评估；现在正文不跟随，弹层却跟随（B1） | 先修 B1 统一成“不跟随”；之后再决定是否支持大字号（无障碍） |
+| D7 | §7 兼容性：API 26 模拟器、API 36 模拟器、一台真机 | 只测了 API 36 模拟器 | 下载 `system-images;android-26;google_apis;arm64-v8a` 跑一遍冒烟；再找一台真机，最好是国产系统，顺便验证 A2。**状态：API 26 已下载镜像并冒烟通过**（首页、阅读器、互动小说正文、`.ReaderActivity` 别名均正常）；**真机未覆盖（本机没有可用真机，A2 真机桌面图标升级验证待补）**；另在 API 29 模拟器验证了粗体
+| D8 | §5 K3 验收：再次进入时接着上次进度 | 没有端到端验证过，因为本地后端的 `interactive_story/path_detail` 是写死的；另外还有 C4 第 5 条那个 bug | 让 `server.js` 真正记录路径，再补一条 e2e。**本轮未做（遗留）**：C4 第 5 条客户端失效 path 已修；`server.js` 路径持久化（会改后端行为/测试数据）待产品确认后再动 |
+| D9 | §9 第 2 条：系统字号 K5 再评估 | 没有评估；现在正文不跟随，弹层却跟随（B1） | 先修 B1 统一成“不跟随”；之后再决定是否支持大字号（无障碍）。**已评估并拍板（写入方案 §9）**：保持与 v2 一致不跟随系统字号，正文/弹层/对话框统一 `fontScale=1`（B1 已实测 1.0/1.3 一致） |
 
 ---
 

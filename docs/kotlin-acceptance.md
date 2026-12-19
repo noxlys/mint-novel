@@ -221,19 +221,25 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 1. **看不见的正文页还在写进度。** `StoryStageViewModel.kt:170-217` 的两个收集器跑在 `viewModelScope` 里，没有跟随页面生命周期。
    - 例如：目录 → 第 1 章 → 跨章到第 2 章 → 总结 → 返回目录，这时第 1 章的正文页还留在返回栈里。用户在目录页切换版本后，缓存失效、数据重新拉取，第 1 章会用**新版本 id** 发送 `record_node`。
    - 改法：只在页面可见（STARTED）时发送 `record_node`；「返回目录」时用 `popUpTo<StoryCatalogue>` 把中间的正文页一起出栈。
+   - **状态**：已修复（提交 `f12a8c1`）。`StoryStageScreen` 通过 `LifecycleEventObserver` 维护 `StoryStageViewModel.setVisible`，仅 STARTED 时上报；`onGoCatalogue` 清理所有 StoryStage 再进入目录（实测深链正文→总结→返回目录后一次返回即 HomeStory）。
 2. **再次进入章节时，`record_node` 会发两次。** 原因是 `StoryStageViewModel.kt:200` 用 `article !== lastRecordedArticle` 按引用比较去重：缓存先发出旧对象，刷新后又发出一个内容相同的新对象。
    - React 开启了 structuralSharing，内容相同时对象引用不变，所以只发一次。
    - 改法：改成 `!=`（`StoryArticle` 是 data class）。
+   - **状态**：已修复（提交 `f12a8c1`）。改为 `article != lastRecordedArticle`，并配合 QueryCache structuralSharing（内容相同复用旧对象）避免重复上报。
 3. **一直停在骨架屏。**
    - 文章 id ≤ 0（例如 `/interactive-fiction/stage/abc`），或 `catalogue/0`，会一直停在骨架屏；
    - `get_article_data` 没有返回 `book_id` 时，`versionsState` 一直是 `flowOf(Loading)`（`StoryStageViewModel.kt:67`），`initializing` 永远不会结束；
    - React 里这些查询是禁用的，`isLoading` 为 false，页面会照常往下走或显示空态。
    - 改法：id ≤ 0 时显示空态；没有 bookId 时直接按 versionId 1 处理。
+   - **状态**：已修复（提交 `f12a8c1`）。`articleId<=0` 的 stage 与 `bookId<=0` 的 catalogue 直接返回 `Success(null/空版本)` 显示空态；stage 无 bookId 时 versions 返回 `StoryVersions(empty,1)`，初始页/路径按 versionId 1 正常结束。实测 `/stage/abc` 显示「故事不存在或已下架」、`/catalogue/0` 显示「互动小说不存在」。
 4. **快速双击会把同一页压进返回栈两次。** 跨章选项、「进入故事」、HomeStory 卡片都有这个问题。
    - 改法：导航点击用 `dropUnlessResumed` 包一层。
+   - **状态**：已修复（提交 `f12a8c1`）。`StoryStageScreen` 的跨章导航收集与选项按钮、`StoryCatalogueScreen` 的进入故事、`HomeStoryScreen` 的卡片点击均包 `dropUnlessResumed`。
 5. **两端都有的 bug，影响 K3 的验收项。** `record_node` 之后没有让 path 缓存失效。30 秒内返回目录再进入时，目录会把旧的 `resumePageId` 当成 `?pageId=` 传进去，从旧的位置开始。
    - 改法：先改 React，`record_node` 成功后 invalidate `["story","path",articleId]`；Kotlin 再照着改。
+   - **状态**：已修复（提交 `f12a8c1`）。已改 `ui/src/pages/StoryStagePage/useStoryStagePage.ts` 并重新 `npm run build` 更新 web-v2 产物；Kotlin `record_node` 成功后 `cache.invalidate(listOf("story","path",articleId))`。后端日志实测 record_node 成功后立刻重新请求 path_detail。
 6. **小问题**：版本列表刷新失败、但有旧数据时，`record_node` 用的是旧数据里的版本（`:76-79`），而 `record_jump_entry` 和重玩用的是 1（`:247`、`:297`），两边不一致。
+   - **状态**：已修复（提交 `f12a8c1`）。`StoryStageViewModel.currentVersionId()` 统一从 `Success`/`Error.data` 取 `activeVersionId` 回退 1，`record_jump_entry` 与重玩共用。
 
 #### C5. 主线程与性能
 - `core/prefs/ReaderSettingsStore.kt:40-42`：每次进程启动时，都在 `Application.onCreate` 里 `runBlocking` 读一次 DataStore，连由 `ApkProvider` 拉起的进程也会读。改法：改成第一次进阅读器时再读，或者用启动页的时间异步预读。

@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -41,34 +42,50 @@ fun isRouteImplemented(route: AppRoute): Boolean = when (route) {
 }
 
 @Composable
-fun ReaderRoot(startHash: String?) {
+fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
     val graph = LocalAppGraph.current
     val context = LocalContext.current
     val navController = rememberNavController()
     val startRoute = remember(startHash) { RouteParser.parse(startHash) }
 
     fun navigate(route: AppRoute) {
-        navigateRoute(route, navController, graph, context)
+            if (route is Recommend) {
+            // 各页「返回首页 / 去阅读」按切 tab 处理，避免再压一层 Recommend 进返回栈
+            handleTabClick(MainTab.Home, navController)
+        } else {
+            navigateRoute(route, navController, graph, context)
+        }
     }
 
-    var deepLinkHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(startRoute) {
-        if (!deepLinkHandled) {
-            deepLinkHandled = true
-            if (startRoute != null && startRoute !is Recommend) {
-                if (isRouteImplemented(startRoute)) {
-                    if (startRoute is StoryStage || startRoute is StoryCatalogue) {
-                        // React 深链进入互动小说页面时没有历史记录，返回兜底是 HomeStory 而不是推荐页
-                        navController.navigate(startRoute) {
-                            popUpTo<Recommend> { inclusive = true }
-                        }
-                    } else {
-                        navController.navigate(startRoute)
-                    }
-                } else {
-                    graph.openWeb(context, RouteParser.toPath(startRoute))
+    // rememberSaveable：Activity 因进程被杀/系统字号等重建时不再重复执行深链跳转
+    var handledKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(startHash, deepLinkToken, startRoute) {
+        val hash = startHash
+        if (hash.isNullOrBlank()) return@LaunchedEffect
+        val key = "$deepLinkToken:$hash"
+        if (handledKey == key) return@LaunchedEffect
+        handledKey = key
+        if (startRoute == null || startRoute is Recommend) return@LaunchedEffect
+        if (!isRouteImplemented(startRoute)) {
+            graph.openWeb(context, RouteParser.toPath(startRoute))
+            return@LaunchedEffect
+        }
+        when {
+            // 深链目标是 tab 路由时，用与点 tab 相同的导航参数
+            startRoute == HomeStory || startRoute == Bookshelf || startRoute == Mine -> {
+                navController.navigate(startRoute) {
+                    popUpTo<Recommend> { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
                 }
             }
+            startRoute is StoryStage || startRoute is StoryCatalogue -> {
+                // React 深链进入互动小说页面时没有历史记录，返回兜底是 HomeStory 而不是推荐页
+                navController.navigate(startRoute) {
+                    popUpTo<Recommend> { inclusive = true }
+                }
+            }
+            else -> navController.navigate(startRoute)
         }
     }
 
@@ -129,11 +146,6 @@ fun ReaderRoot(startHash: String?) {
                 initialTag = route.tags ?: route.activeCategory ?: "",
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
-                onTagChange = { tag ->
-                    navController.navigate(BookMall(tags = tag.ifEmpty { null })) {
-                        popUpTo<BookMall> { inclusive = true }
-                    }
-                },
             )
         }
         composable<BookDetail> { entry ->
@@ -173,11 +185,6 @@ fun ReaderRoot(startHash: String?) {
                 initialShowTab = route.showTab,
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
-                onTabChange = { tab ->
-                    navController.navigate(MyReadBooks(showTab = tab)) {
-                        popUpTo<MyReadBooks> { inclusive = true }
-                    }
-                },
             )
         }
         composable<Setting> {
@@ -189,11 +196,6 @@ fun ReaderRoot(startHash: String?) {
                 initialKeyword = route.keyword,
                 onBack = { handleBack(navController) },
                 onNavigate = { navigate(it) },
-                onKeywordChange = { keyword ->
-                    navController.navigate(Search(keyword = keyword.ifEmpty { null })) {
-                        popUpTo<Search> { inclusive = true }
-                    }
-                },
             )
         }
         composable<StoryStage> { entry ->
@@ -258,7 +260,9 @@ internal fun handleTabClick(tab: MainTab, navController: NavHostController) {
     navController.navigate(route) {
         popUpTo<Recommend> { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        // 回首页时 Recommend 是起始页，本身没有保存的状态；开启 restoreState 会把刚 pop 掉的
+        // 非 tab 子页面状态恢复回来（例如 MyNotes 的「去阅读」），因此仅非首页 tab 才恢复。
+        restoreState = route != Recommend
     }
 }
 
@@ -270,6 +274,6 @@ private fun handleHomeTabSelect(tab: HomeTab, navController: NavHostController) 
     navController.navigate(route) {
         popUpTo<Recommend> { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        restoreState = route != Recommend
     }
 }

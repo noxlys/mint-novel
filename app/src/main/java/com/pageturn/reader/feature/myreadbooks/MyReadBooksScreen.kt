@@ -18,9 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pageturn.reader.app.AppRoute
@@ -58,19 +56,17 @@ fun MyReadBooksScreen(
     initialShowTab: String?,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
-    onTabChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
-    val vm: MyReadBooksViewModel = viewModel { MyReadBooksViewModel(graph) }
+    val vm: MyReadBooksViewModel = viewModel {
+        MyReadBooksViewModel(graph, initialShowTab, createSavedStateHandle())
+    }
     val booksState by vm.booksState.collectAsStateWithLifecycle()
     val articlesState by vm.articlesState.collectAsStateWithLifecycle()
+    val tab by vm.tab.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
     SystemBarAppearance()
-
-    var tab by rememberSaveable {
-        mutableStateOf(if (initialShowTab == "articles" || initialShowTab == "article") "articles" else "books")
-    }
 
     Column(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
         NavBar(title = "已读", onBack = onBack)
@@ -82,12 +78,10 @@ fun MyReadBooksScreen(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             ReadTab("已读书籍", selected = tab == "books") {
-                tab = "books"
-                onTabChange("books")
+                vm.selectTab("books")
             }
             ReadTab("已完成文章", selected = tab == "articles") {
-                tab = "articles"
-                onTabChange("articles")
+                vm.selectTab("articles")
             }
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))

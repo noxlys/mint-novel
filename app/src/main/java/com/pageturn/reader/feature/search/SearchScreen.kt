@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pageturn.reader.app.AppRoute
 import com.pageturn.reader.app.BookDetail
@@ -61,11 +62,10 @@ fun SearchScreen(
     initialKeyword: String?,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
-    onKeywordChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
-    val vm: SearchViewModel = viewModel { SearchViewModel(graph, initialKeyword) }
+    val vm: SearchViewModel = viewModel { SearchViewModel(graph, initialKeyword, createSavedStateHandle()) }
     val booksState by vm.booksState.collectAsStateWithLifecycle()
     val articlesState by vm.articlesState.collectAsStateWithLifecycle()
     val keyword by vm.keyword.collectAsStateWithLifecycle()
@@ -96,9 +96,7 @@ fun SearchScreen(
     val matchedArticles = results.second
 
     fun submit() {
-        val next = input.trim()
-        vm.setKeyword(next)
-        onKeywordChange(next)
+        vm.setKeyword(input.trim())
     }
 
     Column(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {

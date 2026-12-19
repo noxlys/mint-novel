@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pageturn.reader.app.AppRoute
 import com.pageturn.reader.app.BookDetail
@@ -58,11 +59,10 @@ fun BookMallScreen(
     initialTag: String,
     onBack: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
-    onTagChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val graph = LocalAppGraph.current
-    val vm: BookMallViewModel = viewModel { BookMallViewModel(graph, initialTag) }
+    val vm: BookMallViewModel = viewModel { BookMallViewModel(graph, initialTag, createSavedStateHandle()) }
     val booksState by vm.booksState.collectAsStateWithLifecycle()
     val tagsState by vm.tagsState.collectAsStateWithLifecycle()
     val packagesState by vm.packagesState.collectAsStateWithLifecycle()
@@ -104,12 +104,10 @@ fun BookMallScreen(
                     ) {
                         TagChip(label = "全部", active = selectedTag.isEmpty()) {
                             vm.selectTag("")
-                            onTagChange("")
                         }
                         tags.forEach { tag ->
                             TagChip(label = tag.name, active = selectedTag == tag.name) {
                                 vm.selectTag(tag.name)
-                                onTagChange(tag.name)
                             }
                         }
                     }

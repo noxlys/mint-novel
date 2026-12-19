@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.bookmall
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageturn.reader.app.AppGraph
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 class BookMallViewModel(
     private val graph: AppGraph,
     initialTag: String,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val cache = graph.queryCache
 
@@ -37,14 +39,19 @@ class BookMallViewModel(
         cache.observe(listOf("book-mall", "packages")) { graph.bookApi.getBookPackages() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
-    private val _selectedTag = MutableStateFlow(initialTag)
+    private val _selectedTag = MutableStateFlow(savedStateHandle[KEY_TAG] ?: initialTag)
     val selectedTag: StateFlow<String> = _selectedTag.asStateFlow()
 
     fun selectTag(tag: String) {
+        savedStateHandle[KEY_TAG] = tag
         _selectedTag.value = tag
     }
 
     fun retryTags() = cache.invalidate(listOf("book-mall", "tags"))
 
     fun retryBooks() = cache.invalidate(listOf("book-mall", "books"))
+
+    companion object {
+        private const val KEY_TAG = "book_mall_selected_tag"
+    }
 }

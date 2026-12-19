@@ -72,7 +72,7 @@ fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
         }
         when {
             // 深链目标是 tab 路由时，用与点 tab 相同的导航参数
-            startRoute == HomeStory || startRoute == Bookshelf || startRoute == Mine -> {
+            isTabDeepLinkRoute(startRoute) -> {
                 navController.navigate(startRoute) {
                     popUpTo<Recommend> { saveState = true }
                     launchSingleTop = true
@@ -251,7 +251,7 @@ private fun replaceRoute(route: AppRoute, navController: NavHostController, grap
 
 private fun handleBack(navController: NavHostController, fallback: AppRoute = Recommend) {
     val previous = navController.previousBackStackEntry?.destination
-    if (fallback == HomeStory && previous?.hasRoute<Recommend>() == true) {
+    if (shouldReplaceWithHomeStory(previous?.hasRoute<Recommend>() == true, fallback)) {
         // 深链直接进入互动小说页面时，栈里只有起始页 Recommend，按 React 语义替换为 HomeStory
         navController.navigate(HomeStory) {
             popUpTo<Recommend> { inclusive = true }
@@ -276,7 +276,7 @@ internal fun handleTabClick(tab: MainTab, navController: NavHostController) {
         launchSingleTop = true
         // 回首页时 Recommend 是起始页，本身没有保存的状态；开启 restoreState 会把刚 pop 掉的
         // 非 tab 子页面状态恢复回来（例如 MyNotes 的「去阅读」），因此仅非首页 tab 才恢复。
-        restoreState = route != Recommend
+        restoreState = shouldRestoreTabState(route)
     }
 }
 
@@ -288,6 +288,14 @@ private fun handleHomeTabSelect(tab: HomeTab, navController: NavHostController) 
     navController.navigate(route) {
         popUpTo<Recommend> { saveState = true }
         launchSingleTop = true
-        restoreState = route != Recommend
+        restoreState = shouldRestoreTabState(route)
     }
 }
+
+internal fun isTabDeepLinkRoute(route: AppRoute): Boolean =
+    route == HomeStory || route == Bookshelf || route == Mine
+
+internal fun shouldRestoreTabState(target: AppRoute): Boolean = target != Recommend
+
+internal fun shouldReplaceWithHomeStory(previousIsRecommend: Boolean, fallback: AppRoute): Boolean =
+    fallback == HomeStory && previousIsRecommend

@@ -6,8 +6,11 @@ import {
   getSettings,
   getUserInfo,
   getUserStatData,
+  getUserStatDetailTotal,
+  getWeeklyStatDetail,
 } from '../src/api/user'
 import {
+  getAdvMaterial,
   getBookFriendRecommend,
   getDailyFreeBook,
   getDailyQuote,
@@ -38,6 +41,8 @@ import {
 import {
   getAllArticles,
   getBookDetail,
+  getBookInfo,
+  getBookMallTags,
   getBookPackageInfo,
   getBookPackages,
   getBooks,
@@ -157,6 +162,16 @@ const CASES: GoldenCase[] = [
   { name: 'get_my_notes', fixture: 'get_my_notes.json', run: () => getMyNotes() },
   { name: 'get_settings', fixture: 'get_settings.json', run: () => getSettings() },
   { name: 'user_stat_data', fixture: 'user_stat_data.json', run: () => getUserStatData() },
+  { name: 'get_weekly_stat_detail', fixture: 'user_stat_detail__week.json', run: () => getWeeklyStatDetail() },
+  {
+    name: 'get_user_stat_detail_total',
+    fixture: 'user_stat_detail_total.json',
+    run: () => getUserStatDetailTotal(),
+  },
+  { name: 'get_adv_material', fixture: 'adv_material__get__advId-40.json', run: () => getAdvMaterial(40) },
+  { name: 'get_book_mall_tags', fixture: 'get_book_mall_tags.json', run: () => getBookMallTags() },
+  { name: 'boundary_book_mall_tags', fixture: 'boundary_book_mall_tags.json', run: () => getBookMallTags() },
+  { name: 'get_book_info', fixture: 'get_book_info__book_id-101.json', run: () => getBookInfo(101) },
 ]
 
 export function normalizeGolden(value: unknown): unknown {

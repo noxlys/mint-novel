@@ -13,22 +13,10 @@ class AppPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun resolveApiBase(intentApiBase: String?): String {
-        if (!BuildConfig.DEBUG) {
-            prefs.edit().putString(KEY_API_BASE, DEFAULT_API_BASE).apply()
-            return DEFAULT_API_BASE
-        }
-        var base: String
-        if (!intentApiBase.isNullOrBlank()) {
-            base = intentApiBase.trim()
-            prefs.edit().putString(KEY_API_BASE, base).apply()
-        } else {
-            base = prefs.getString(KEY_API_BASE, DEFAULT_API_BASE) ?: DEFAULT_API_BASE
-            if (base == LEGACY_API_BASE) {
-                base = DEFAULT_API_BASE
-                prefs.edit().putString(KEY_API_BASE, base).apply()
-            }
-        }
-        return base.trimEnd('/')
+        val stored = prefs.getString(KEY_API_BASE, null)
+        val base = resolveApiBaseValue(BuildConfig.DEBUG, intentApiBase, stored)
+        prefs.edit().putString(KEY_API_BASE, base).apply()
+        return base
     }
 
     /** 读取当前已保存的后端地址；旧值迁移只在启动解析（resolveApiBase）时做一次。 */
@@ -52,5 +40,14 @@ class AppPrefs(context: Context) {
         const val LEGACY_API_BASE = "http://10.0.2.2:8787"
         const val UI_WEB = "web"
         const val UI_NATIVE = "native"
+
+        /** 纯函数便于单测：release 忽略外部 api_base，debug 接受外部传入并迁移旧地址。 */
+        fun resolveApiBaseValue(debugBuild: Boolean, intentApiBase: String?, stored: String?): String {
+            if (!debugBuild) return DEFAULT_API_BASE
+            if (!intentApiBase.isNullOrBlank()) return intentApiBase.trim().trimEnd('/')
+            val base = stored?.takeIf { it.isNotBlank() } ?: DEFAULT_API_BASE
+            if (base == LEGACY_API_BASE) return DEFAULT_API_BASE
+            return base.trim().trimEnd('/')
+        }
     }
 }

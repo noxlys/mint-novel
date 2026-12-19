@@ -3,7 +3,10 @@ package com.pageturn.reader.feature.story
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageturn.reader.app.AppGraph
+import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
+import com.pageturn.reader.data.StoryApi
+import kotlinx.coroutines.CoroutineScope
 import com.pageturn.reader.data.model.StoryArticle
 import com.pageturn.reader.data.model.StoryPathDetail
 import com.pageturn.reader.data.model.StoryRunState
@@ -32,14 +35,20 @@ import kotlinx.coroutines.launch
 data class StoryStageNav(val articleId: Long, val pageId: Long)
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class StoryStageViewModel(
-    private val graph: AppGraph,
+class StoryStageViewModel internal constructor(
+    private val cache: QueryCache,
+    private val storyApi: StoryApi,
+    private val mutationScope: CoroutineScope,
     private val articleId: Long,
     private val bookIdParam: Long,
     private val pageIdParam: Long?,
 ) : ViewModel() {
-    private val cache = graph.queryCache
-    private val storyApi = graph.storyApi
+    constructor(
+        graph: AppGraph,
+        articleId: Long,
+        bookIdParam: Long,
+        pageIdParam: Long?,
+    ) : this(graph.queryCache, graph.storyApi, graph.mutationScope, articleId, bookIdParam, pageIdParam)
 
     val articleState: StateFlow<QueryState<StoryArticle?>> =
         if (articleId > 0) {
@@ -248,7 +257,7 @@ class StoryStageViewModel(
     }
 
     private fun launchFireAndForget(block: suspend () -> Unit) {
-        graph.mutationScope.launch {
+        mutationScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
@@ -326,7 +335,7 @@ class StoryStageViewModel(
         val startPageId = article.startPageId ?: article.pages.firstOrNull()?.id
         val versionId = currentVersionId()
         val currentBookId = article.bookId.takeIf { it != 0L } ?: bookIdParam
-        graph.mutationScope.launch {
+        mutationScope.launch {
             _replayPending.value = true
             try {
                 storyApi.replayStory(

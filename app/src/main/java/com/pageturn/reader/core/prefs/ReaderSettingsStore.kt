@@ -26,8 +26,16 @@ data class ReaderSettings(
     val showTranslation: Boolean = false,
 )
 
+interface ReaderSettingsController {
+    val settings: StateFlow<ReaderSettings>
+    fun setFontSize(size: Int)
+    fun adjustFontSize(delta: Int)
+    fun toggleDarkMode()
+    fun toggleTranslation()
+}
+
 /** 对应 ui/src/stores/readerSettings.ts：字号 16（14–24），夜间与译文默认关闭。 */
-class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) {
+class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) : ReaderSettingsController {
     private val dataStore = context.applicationContext.readerSettingsDataStore
 
     private fun Preferences.toSettings(): ReaderSettings = ReaderSettings(
@@ -41,21 +49,21 @@ class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) {
         runBlocking { dataStore.data.first().toSettings() }
     }.getOrDefault(ReaderSettings())
 
-    val settings: StateFlow<ReaderSettings> = dataStore.data
+    override val settings: StateFlow<ReaderSettings> = dataStore.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
         .map { it.toSettings() }
         .stateIn(scope, SharingStarted.Eagerly, initialSettings)
 
-    fun setFontSize(size: Int) {
+    override fun setFontSize(size: Int) {
         scope.launch {
             dataStore.edit { prefs -> prefs[FONT_SIZE] = size.coerceIn(14, 24) }
         }
     }
 
     /** 基于 DataStore 里的最新值做加减，避免连点 A+/A- 时用旧值覆盖丢步。 */
-    fun adjustFontSize(delta: Int) {
+    override fun adjustFontSize(delta: Int) {
         scope.launch {
             dataStore.edit { prefs ->
                 val current = (prefs[FONT_SIZE] ?: 16).coerceIn(14, 24)
@@ -64,13 +72,13 @@ class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    fun toggleDarkMode() {
+    override fun toggleDarkMode() {
         scope.launch {
             dataStore.edit { prefs -> prefs[DARK_MODE] = !(prefs[DARK_MODE] ?: false) }
         }
     }
 
-    fun toggleTranslation() {
+    override fun toggleTranslation() {
         scope.launch {
             dataStore.edit { prefs -> prefs[SHOW_TRANSLATION] = !(prefs[SHOW_TRANSLATION] ?: false) }
         }

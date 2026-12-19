@@ -1,5 +1,6 @@
 package com.pageturn.reader.core.network
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -22,12 +23,13 @@ class ApiClient(
     private val http: OkHttpClient,
     private val apiBase: () -> String,
     private val debugBuild: Boolean = false,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun request(
         action: String,
         query: Map<String, Any?> = emptyMap(),
         body: JsonObject? = null,
-    ): JsonElement? = withContext(Dispatchers.IO) {
+    ): JsonElement? = withContext(ioDispatcher) {
         val base = apiBase().trimEnd('/')
         val urlBuilder = "${base}$API_PREFIX/$action".toHttpUrlOrNull()?.newBuilder()
             ?: throw ApiException("网络请求失败", action)

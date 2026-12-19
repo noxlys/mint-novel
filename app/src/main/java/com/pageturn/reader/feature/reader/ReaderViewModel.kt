@@ -4,7 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageturn.reader.app.AppGraph
 import com.pageturn.reader.core.prefs.ReaderSettings
+import com.pageturn.reader.core.prefs.ReaderSettingsController
+import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
+import com.pageturn.reader.data.ReaderApi
+import com.pageturn.reader.data.WordsApi
+import kotlinx.coroutines.CoroutineScope
 import com.pageturn.reader.data.model.ArticleDetail
 import com.pageturn.reader.data.model.ArticleSentence
 import com.pageturn.reader.data.model.ArticleWord
@@ -42,15 +47,26 @@ sealed interface ReaderSheet {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ReaderViewModel(
-    private val graph: AppGraph,
+class ReaderViewModel internal constructor(
+    private val cache: QueryCache,
+    private val readerApi: ReaderApi,
+    private val wordsApi: WordsApi,
+    private val settingsStore: ReaderSettingsController,
+    private val mutationScope: CoroutineScope,
     private val articleId: Long,
     private val bookId: Long,
 ) : ViewModel() {
-    private val cache = graph.queryCache
-    private val readerApi = graph.readerApi
+    constructor(graph: AppGraph, articleId: Long, bookId: Long) : this(
+        graph.queryCache,
+        graph.readerApi,
+        graph.wordsApi,
+        graph.readerSettingsStore,
+        graph.mutationScope,
+        articleId,
+        bookId,
+    )
 
-    val settings: StateFlow<ReaderSettings> = graph.readerSettingsStore.settings
+    val settings: StateFlow<ReaderSettings> = settingsStore.settings
 
     val articleState: StateFlow<QueryState<ArticleDetail?>> =
         if (articleId > 0) {
@@ -134,10 +150,10 @@ class ReaderViewModel(
         }
     }
 
-    fun setFontSize(size: Int) = graph.readerSettingsStore.setFontSize(size)
-    fun stepFontSize(delta: Int) = graph.readerSettingsStore.adjustFontSize(delta)
-    fun toggleDarkMode() = graph.readerSettingsStore.toggleDarkMode()
-    fun toggleTranslation() = graph.readerSettingsStore.toggleTranslation()
+    fun setFontSize(size: Int) = settingsStore.setFontSize(size)
+    fun stepFontSize(delta: Int) = settingsStore.adjustFontSize(delta)
+    fun toggleDarkMode() = settingsStore.toggleDarkMode()
+    fun toggleTranslation() = settingsStore.toggleTranslation()
 
     fun toggleSentence(sentenceId: Long) {
         val current = _expandedSentences.value
@@ -197,11 +213,11 @@ class ReaderViewModel(
     fun addWord(dict: WordDictResult) {
         val current = _sheet.value as? ReaderSheet.Word ?: return
         if (_addWordPending.value) return
-        graph.mutationScope.launch {
+        mutationScope.launch {
             _addWordPending.value = true
             try {
                 val word = dict.word.ifEmpty { current.word }
-                graph.wordsApi.addStarWord(
+                wordsApi.addStarWord(
                     word = word,
                     phonetic = dict.phonetic,
                     means = dict.means,
@@ -227,7 +243,7 @@ class ReaderViewModel(
         if (trimmed.isEmpty() || _saveNotePending.value) return
         val sheet = _sheet.value
         val sentenceId = (sheet as? ReaderSheet.Notes)?.sentenceId?.toString()
-        graph.mutationScope.launch {
+        mutationScope.launch {
             _saveNotePending.value = true
             try {
                 readerApi.addNote(articleId, sentenceId, trimmed)
@@ -245,7 +261,7 @@ class ReaderViewModel(
     }
 
     fun deleteNote(id: Long) {
-        graph.mutationScope.launch {
+        mutationScope.launch {
             try {
                 readerApi.delNote(id)
                 showToast("笔记已删除")
@@ -260,7 +276,7 @@ class ReaderViewModel(
 
     fun markDone() {
         if (_markDonePending.value) return
-        graph.mutationScope.launch {
+        mutationScope.launch {
             _markDonePending.value = true
             try {
                 readerApi.submitArticleDone(articleId)
@@ -285,7 +301,7 @@ class ReaderViewModel(
 
     fun submitQuiz(answers: List<Pair<Long, Int>>) {
         if (_submitAnswerPending.value) return
-        graph.mutationScope.launch {
+        mutationScope.launch {
             _submitAnswerPending.value = true
             try {
                 readerApi.submitArticleAnswer(articleId, answers)
@@ -302,7 +318,7 @@ class ReaderViewModel(
 
     fun reportReadingTime(seconds: Long) {
         if (articleId <= 0 || seconds < 3) return
-        graph.mutationScope.launch {
+        mutationScope.launch {
             runCatching { readerApi.updateReadingTime(articleId, seconds) }
         }
     }

@@ -51,7 +51,7 @@ class StoryEngineTest {
         )
 
     private fun fixtureArticle(): StoryArticle = runBlocking {
-        StoryApi(TestFixtures.apiClient("get_article_data__article_id-3001.json")).getStoryArticle(3001)!!
+        StoryApi(TestFixtures.apiClient("get_article_data__article_id-3001.json", "get_article_data")).getStoryArticle(3001)!!
     }
 
     @Test

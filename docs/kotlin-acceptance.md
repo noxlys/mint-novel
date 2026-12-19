@@ -283,11 +283,17 @@ adb shell am start -S -n com.pageturn.reader/.app.MainActivity --es api_base htt
 ### E. 方案文档本身要更新的
 
 1. **§4.6 写错了**：弹层（`ModalBottomSheet`、`Dialog`）不会继承 `DesignDensity`，要在弹层内容里再包一层。修 B1 时一并改掉这句话。
+   - **状态**：已更新（提交 `f7924e3`），并在 §4.6 说明 `LocalWindowInfo.containerSize`、rawCssPx 与系统字号不跟随。
 2. **§4.5 `QueryCache` 要写清楚照搬哪些 TanStack 默认值**：`refetchOnWindowFocus: false`、retry 1 次且间隔 1s、gcTime 5 分钟、structuralSharing（内容相同时保持对象不变）、没有数据时重试期间显示 loading。
+   - **状态**：已更新（提交 `f7924e3`），并补充前台返回跳过 stale、fetcher 更新、Dispatchers.Default 等实现细节。
 3. **补一条写操作规则**：“请求 + invalidate”放在应用级作用域执行，不跟随页面取消（对应 C2）。
+   - **状态**：已更新（提交 `f7924e3`），写明 `AppGraph.mutationScope`。
 4. **§4.3 补两条导航规则**：深链跳转只执行一次，界面重建后不能再执行；深链目标是 tab 时，按切 tab 的方式跳转（对应 B2、B3）。另外，“深链进入互动小说后以 HomeStory 为根”要么写进方案，要么改代码（C6）。
+   - **状态**：已更新（提交 `f7924e3`），按拍板保留 React 语义（深链 stage/catalogue 的根为 HomeStory），并写明 `rememberSaveable`、`onNewIntent`、返回首页规则。
 5. **补一份发版清单**：版本号、启动入口的组件名不能变、签名、`apk.json` 里的 sha256、release 包不接受外部传入的 `api_base`（对应 A1–A3）。
+   - **状态**：已新增（提交 `f7924e3`，§4.10；README 同步）。
 6. **在开头标注状态**：K0–K5 已完成；§9 的拍板结果：第 1 条最终不需要兜底，第 3 条 React 保留为调试和兜底入口，第 2、4、5 条按实际情况补上。
+   - **状态**：已更新（提交 `f7924e3`）。
 
 ---
 

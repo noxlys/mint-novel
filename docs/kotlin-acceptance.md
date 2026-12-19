@@ -331,3 +331,21 @@ cd server && DB_PATH=/tmp/reader-e2e.db APK_PATH=/tmp/upd/app.apk APK_META_PATH=
 - `LockedOrientationActivity`：将来 targetSdk 升到 36 后，在大屏设备上固定竖屏会被忽略，到时候要处理横屏。
 
 其余是依赖版本提示、硬编码文案、图标形状等，可以暂时不管。
+
+---
+
+## 7. 实施结果汇总（2026-12-19）
+
+- **提交记录**（`kotlin-bai`）：
+  - `3251c61` A1–A3 发版前 P0（版本号/入口别名/更新校验）
+  - `bc76356` C1+C2+B1+B5（QueryCache、写作用域、弹层 DesignDensity、后台返回不重拉）
+  - `d06b380` B2/B3/B4 + C6 返回首页（深链与 tab 导航）
+  - `f12a8c1` C4 互动小说（可见才上报、path 失效、空态、防抖、版本一致；含 React/web-v2 重建）
+  - `0df79d3` C3/C5/C6 其余项（Error 保留旧数据、LazyColumn、段落局部重建、笔记 TextFieldState、系统 Toast）
+  - `f2e0e5e` D1/D2/D4/D5/D6（androidTest 3 条流程、ViewModel/工具测试、CI、5 个 golden + 边界 fixture、预览）
+  - `f7924e3` E 组方案文档更新
+  - `c8024cd` D7 兼容性验证与遗留项标注
+- **测试**：`./gradlew testDebugUnitTest --rerun-tasks` **86 个通过**（0 失败）；`cd ui && npm test` **62 个通过**；`./gradlew lintDebug` 通过；`./gradlew connectedDebugAndroidTest` 3 条 UI 流程通过（Pixel_API_36）。
+- **release**：`./gradlew assembleRelease` 通过，`2,492,856` 字节（约 2.38 MiB，≤ 5 MB）。
+- **兼容性**：API 26 模拟器冒烟通过（首页/阅读器/互动小说/`.ReaderActivity` 别名）；API 29 模拟器验证粗体正常；真机未覆盖（本机无真机，A2 真机桌面升级待补）。
+- **遗留**：D2 其余纯 UI ViewModel 单测、D3 Roborazzi、D8 后端 path_detail 真实持久化 + 对应 e2e、D7 真机验证。

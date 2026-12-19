@@ -16,6 +16,7 @@ class TestBackendServer(
     private val starWords = Collections.synchronizedList(initialStarWords.toMutableList())
     @Volatile private var inShelf = false
     @Volatile var failBookInfo = false
+    @Volatile var persistStoryProgress = true
     private val recordedPages = Collections.synchronizedList(mutableListOf<Long>())
 
     fun hasRecordedPage(pageId: Long): Boolean =
@@ -157,7 +158,11 @@ class TestBackendServer(
             "interactive_story/books" -> fixture("interactive_story__books.json")
             "interactive_story/version_list" -> fixture("interactive_story__version_list__book_id-201.json")
             "interactive_story/path_detail" -> {
-                val pages = synchronized(recordedPages) { recordedPages.toList() }
+                val pages = if (persistStoryProgress) {
+                    synchronized(recordedPages) { recordedPages.toList() }
+                } else {
+                    emptyList()
+                }
                 if (pages.isEmpty()) {
                     fixture("interactive_story__path_detail__book_id-201.json")
                 } else {

@@ -23,7 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -104,11 +110,29 @@ fun StoryCatalogueScreen(
     val activeVersion = versions.firstOrNull { it.versionId == versionsData?.activeVersionId } ?: versions.firstOrNull()
     val chapter: ChapterBrief? = chapters.getOrNull(chapterIndex)
     val pathDetail = (pathState as? QueryState.Success)?.data ?: (pathState as? QueryState.Error)?.data
-    val resumePageId = remember(pathDetail) {
+    val serverResumePageId = remember(pathDetail) {
         pathDetail?.pathNodes.orEmpty().asReversed().firstNotNullOfOrNull { node ->
             node["pageId"].jsLong().takeIf { it != 0L }
         }
     }
+    // 回到目录页时刷新设备进度（服务端无有效 pathNodes 时兜底）
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeTick by remember { mutableStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val localResumePageId = remember(resumeTick, chapter?.chapterId, versionsData?.activeVersionId, apiBase) {
+        val current = chapter
+        if (current == null) null else graph.storyProgressStore.get(
+            current.chapterId,
+            versionsData?.activeVersionId ?: 1L,
+        )
+    }
+    val resumePageId = serverResumePageId ?: localResumePageId
     val runData = (runState as? QueryState.Success)?.data ?: (runState as? QueryState.Error)?.data
     val completed = pathDetail?.storyPath?.isComplete == true || runData?.isEnded == true
 
@@ -118,7 +142,9 @@ fun StoryCatalogueScreen(
     val enterStory = dropUnlessResumed {
         val current = chapter
         if (current != null) {
-            onNavigate(StoryStage(articleId = current.chapterId, pageId = resumePageId))
+            // 只把服务端有效进度作为显式 pageId；设备进度由正文页在 path 查询结束后兜底，
+            // 避免本机兜底抢在较晚返回的有效服务端进度之前。
+            onNavigate(StoryStage(articleId = current.chapterId, pageId = serverResumePageId))
         }
     }
 

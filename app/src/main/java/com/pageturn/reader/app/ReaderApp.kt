@@ -15,6 +15,7 @@ import com.pageturn.reader.BuildConfig
 import com.pageturn.reader.WebShellActivity
 import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.prefs.AppPrefs
+import com.pageturn.reader.core.prefs.LocalStoryProgressStore
 import com.pageturn.reader.core.prefs.ReaderSettingsStore
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.update.UpdateManager
@@ -45,6 +46,7 @@ class AppGraph(context: Context) {
     /** 写操作（请求 + 缓存失效）使用的应用级作用域：不随页面离开/ViewModel 清理而取消。 */
     val mutationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val queryCache = QueryCache(cacheScope)
+    val storyProgressStore = LocalStoryProgressStore(appContext) { prefs.apiBase() }
     // 延迟到第一次进入阅读器/设置页时再同步读 DataStore，避免 Application.onCreate（含 ApkProvider 进程）阻塞
     val readerSettingsStore: ReaderSettingsStore by lazy(LazyThreadSafetyMode.NONE) {
         ReaderSettingsStore(appContext, cacheScope)

@@ -24,6 +24,7 @@ export default function StoryCataloguePage() {
     chapter,
     completed,
     resumePageId,
+    serverResumePageId,
     showVersions,
     setShowVersions,
     showEndings,
@@ -46,7 +47,7 @@ export default function StoryCataloguePage() {
 
   function handleEnter() {
     if (!chapter) return
-    const query = resumePageId ? `?pageId=${resumePageId}` : ''
+    const query = serverResumePageId ? `?pageId=${serverResumePageId}` : ''
     navigate(`/interactive-fiction/stage/${chapter.chapterId}${query}`)
   }
 

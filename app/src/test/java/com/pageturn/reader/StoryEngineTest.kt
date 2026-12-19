@@ -213,6 +213,17 @@ class StoryEngineTest {
         val noStart = article.copy(startPageId = null)
         assertEquals(101L, StoryEngine.initialPageId(noStart, null, null))
         assertEquals(102L, StoryEngine.initialPageId(noStart, null, path.copy(pathNodes = listOf(buildJsonObject { put("id", JsonPrimitive(102L)); put("pageId", JsonPrimitive(102L)) }))))
+
+        // 设备已确认进度：服务端无有效 pathNodes 时优先于章节入口/起始页
+        val emptyNodesWithEntry = StoryPathDetail(storyEntry = StoryEntry(101), pathNodes = emptyList(), storyPath = StoryPath(false))
+        assertEquals(103L, StoryEngine.initialPageId(article, null, emptyNodesWithEntry, localPageId = 103L))
+        assertEquals(103L, StoryEngine.initialPageId(article, null, null, localPageId = 103L))
+        // 无效设备页忽略，回退章节入口
+        assertEquals(101L, StoryEngine.initialPageId(article, null, emptyNodesWithEntry, localPageId = 999L))
+        // 显式页优先于设备进度
+        assertEquals(102L, StoryEngine.initialPageId(article, 102L, emptyNodesWithEntry, localPageId = 103L))
+        // 服务端有效 pathNodes 优先于设备进度
+        assertEquals(103L, StoryEngine.initialPageId(article, null, path, localPageId = 104L))
     }
 
     @Test

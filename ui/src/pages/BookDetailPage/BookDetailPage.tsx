@@ -12,7 +12,7 @@ export default function BookDetailPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const bookId = Number(params.get('bookId') || 0)
-  const { bookQuery, commentsQuery, addShelf, removeShelf, toastMessage } =
+  const { bookQuery, commentsQuery, addShelf, removeShelf, isInBookshelf, toastMessage } =
     useBookDetailPage(bookId)
 
   const book = bookQuery.data ?? null
@@ -86,7 +86,7 @@ export default function BookDetailPage() {
                 {isInteractive ? '进入互动故事' : '开始阅读'}
               </button>
             )}
-            {book.isInBookshelf ? (
+            {isInBookshelf ? (
               <button
                 type="button"
                 className={styles.outlineButton}

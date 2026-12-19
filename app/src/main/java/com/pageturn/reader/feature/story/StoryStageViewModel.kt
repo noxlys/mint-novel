@@ -3,6 +3,8 @@ package com.pageturn.reader.feature.story
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageturn.reader.app.AppGraph
+import com.pageturn.reader.core.prefs.StoryProgressStore
+import com.pageturn.reader.core.prefs.StoryProgressWriter
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.data.StoryApi
@@ -38,6 +40,7 @@ data class StoryStageNav(val articleId: Long, val pageId: Long)
 class StoryStageViewModel internal constructor(
     private val cache: QueryCache,
     private val storyApi: StoryApi,
+    progressStore: StoryProgressStore,
     private val mutationScope: CoroutineScope,
     private val articleId: Long,
     private val bookIdParam: Long,
@@ -48,7 +51,17 @@ class StoryStageViewModel internal constructor(
         articleId: Long,
         bookIdParam: Long,
         pageIdParam: Long?,
-    ) : this(graph.queryCache, graph.storyApi, graph.mutationScope, articleId, bookIdParam, pageIdParam)
+    ) : this(
+        graph.queryCache,
+        graph.storyApi,
+        graph.storyProgressStore,
+        graph.mutationScope,
+        articleId,
+        bookIdParam,
+        pageIdParam,
+    )
+
+    private val progressWriter = StoryProgressWriter(progressStore)
 
     val articleState: StateFlow<QueryState<StoryArticle?>> =
         if (articleId > 0) {
@@ -188,6 +201,7 @@ class StoryStageViewModel internal constructor(
                         article,
                         pageIdParam,
                         (info.state as? QueryState.Success)?.data,
+                        progressStore.get(articleId, info.versionId),
                     ) ?: return@collect
                     val current = _engineState.value
                     if (current.currentPageId != pageId) {
@@ -223,6 +237,7 @@ class StoryStageViewModel internal constructor(
                     lastRecordedArticle = article
                     lastRecordedPageId = pageId
                     lastRecordedVersionId = versionId
+                    val progressToken = progressWriter.begin()
                     launchFireAndForget {
                         storyApi.recordStoryNode(
                             articleId = article.articleId,
@@ -231,6 +246,7 @@ class StoryStageViewModel internal constructor(
                             pageId = pageId,
                             lessonId = page.lessonId,
                         )
+                        progressWriter.commit(progressToken, articleId, versionId, pageId)
                         cache.invalidate(listOf("story", "path", articleId))
                     }
                 }
@@ -345,6 +361,7 @@ class StoryStageViewModel internal constructor(
                     toPageId = startPageId,
                     content = "",
                 )
+                progressWriter.clear(articleId, versionId)
                 apply(StoryEngine.reduce(state, StoryAction.Reset(startPageId), article), article)
                 manualNavigation = true
                 showToast("已重新开始本章")

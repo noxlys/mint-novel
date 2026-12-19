@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   findNextPage,
@@ -14,6 +14,7 @@ import {
 } from '../../api/story'
 import type { StoryOption } from '../../api/story'
 import { useToast } from '../../lib/useToast'
+import { getSavedStoryProgress, StoryProgressWriter } from '../../stores/storyProgress'
 
 export function useStoryStagePage(
   articleId: number,
@@ -24,6 +25,7 @@ export function useStoryStagePage(
   const queryClient = useQueryClient()
   const { message: toastMessage, showToast } = useToast()
 
+  const progressWriter = useRef(new StoryProgressWriter()).current
   const [currentPageId, setCurrentPageId] = useState<number | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [dialogueIndex, setDialogueIndex] = useState(0)
@@ -70,7 +72,7 @@ export function useStoryStagePage(
     setTranslatedSentences(new Set())
   }, [])
 
-  // 决定初始页面：显式 pageId → 上次进度 → 章节入口 → 第一页
+  // 决定初始页面：显式 pageId → 服务端有效进度 → 设备已确认进度 → 章节入口 → 第一页
   const initialPageId = useMemo(() => {
     if (!article || pathQuery.isLoading) return null
     const exists = (id: number) => article.pages.some((p) => p.id === id)
@@ -80,12 +82,16 @@ export function useStoryStagePage(
       for (let i = nodes.length - 1; i >= 0; i -= 1) {
         if (nodes[i]?.pageId && exists(nodes[i].pageId)) return nodes[i].pageId
       }
+    }
+    const savedPageId = getSavedStoryProgress(articleId, versionId)
+    if (savedPageId != null && exists(savedPageId)) return savedPageId
+    if (pathQuery.data) {
       const entryId = pathQuery.data.storyEntry?.targetPageId
       if (entryId && exists(entryId)) return entryId
     }
     if (article.startPageId && exists(article.startPageId)) return article.startPageId
     return article.pages[0]?.id ?? null
-  }, [article, pathQuery.isLoading, pathQuery.data, pageIdParam])
+  }, [article, pathQuery.isLoading, pathQuery.data, pageIdParam, articleId, versionId])
 
   const effectivePageId = currentPageId ?? initialPageId
   const initializing = Boolean(article && pathQuery.isLoading && effectivePageId == null)
@@ -95,6 +101,7 @@ export function useStoryStagePage(
     if (!article || effectivePageId == null) return
     const page = article.pages.find((p) => p.id === effectivePageId)
     if (!page) return
+    const progressToken = progressWriter.begin()
     void recordStoryNode({
       articleId: article.articleId,
       bookId: article.bookId,
@@ -103,10 +110,11 @@ export function useStoryStagePage(
       lessonId: page.lessonId,
     })
       .then(() => {
+        progressWriter.commit(progressToken, article.articleId, versionId, effectivePageId)
         void queryClient.invalidateQueries({ queryKey: ['story', 'path', articleId] })
       })
       .catch(() => undefined)
-  }, [article, effectivePageId, versionId, articleId, queryClient])
+  }, [article, effectivePageId, versionId, articleId, queryClient, progressWriter])
 
   const currentPage = article?.pages.find((p) => p.id === effectivePageId) ?? null
   const currentItem = currentPage?.items[stepIndex] ?? null
@@ -209,6 +217,7 @@ export function useStoryStagePage(
         content: '',
       }),
     onSuccess: () => {
+      progressWriter.clear(articleId, versionId)
       setShowSummary(false)
       if (startPageId != null) goToPage(startPageId)
       showToast('已重新开始本章')

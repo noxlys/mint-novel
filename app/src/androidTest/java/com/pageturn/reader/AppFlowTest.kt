@@ -37,6 +37,9 @@ class AppFlowTest {
         // 同一测试进程共享 Application/QueryCache：每个用例前清空，避免缓存污染
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ReaderApp
         app.graph.queryCache.clear()
+        InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("story_progress", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
         server = TestBackendServer(assetsContext)
         server.start()
     }
@@ -165,6 +168,19 @@ class AppFlowTest {
         waitForText("加载失败，请稍后重试", timeout = 15_000L)
         composeRule.onNodeWithText("开始阅读").assertExists()
         composeRule.onNodeWithText("目录").assertExists()
+        // 已确认成功的书架写入优先于刷新失败时保留的旧数据
+        composeRule.onNodeWithText("移出书架").assertExists()
+        composeRule.waitUntil(5_000L) {
+            composeRule.onAllNodesWithText("加入书架").fetchSemanticsNodes().isEmpty()
+        }
+
+        // 重试成功后以服务端数据对齐，按钮仍为移出书架
+        server.failBookInfo = false
+        composeRule.onNodeWithText("重新加载").performClick()
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithText("加载失败，请稍后重试").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("移出书架").assertExists()
     }
 
     @Test
@@ -192,6 +208,9 @@ class AppFlowTest {
         composeRule.onNodeWithContentDescription("继续").performClick()
         waitForText("A letter", substring = true)
         composeRule.waitUntil(10_000L) { server.hasRecordedPage(102L) }
+        // 清除设备进度，确保本用例验证的是服务端保存进度时的续读
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ReaderApp
+        app.graph.storyProgressStore.clear(3001L, 1L)
 
         pressBack()
         waitForText("继续故事")
@@ -200,5 +219,34 @@ class AppFlowTest {
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodes(hasText("Hello", substring = true)).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun storyResumeWithNonPersistingServerUsesDeviceProgressFlow() {
+        // 模拟项目自带 server.js：record_node 成功但 path_detail 永远返回空 pathNodes
+        server.persistStoryProgress = false
+        launch("/interactive-fiction/catalogue/201")
+        waitForText("进入故事")
+        composeRule.onNodeWithText("进入故事").performClick()
+
+        waitForText("Hello", substring = true)
+        composeRule.onNodeWithContentDescription("继续").performClick()
+        waitForText("A letter", substring = true)
+        composeRule.waitUntil(10_000L) { server.hasRecordedPage(102L) }
+
+        pressBack()
+        waitForText("继续故事")
+        composeRule.onNodeWithText("继续故事").performClick()
+        waitForText("A letter", substring = true)
+
+        // 模拟应用重启：销毁 Activity 并清空内存缓存，本地已确认进度仍在
+        scenario?.close()
+        scenario = null
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ReaderApp
+        app.graph.queryCache.clear()
+        launch("/interactive-fiction/catalogue/201")
+        waitForText("继续故事")
+        composeRule.onNodeWithText("继续故事").performClick()
+        waitForText("A letter", substring = true)
     }
 }

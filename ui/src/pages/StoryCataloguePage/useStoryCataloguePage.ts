@@ -11,6 +11,7 @@ import {
   switchStoryVersion,
 } from '../../api/story'
 import { useToast } from '../../lib/useToast'
+import { getSavedStoryProgress } from '../../stores/storyProgress'
 
 export function useStoryCataloguePage(bookId: number) {
   const queryClient = useQueryClient()
@@ -80,13 +81,24 @@ export function useStoryCataloguePage(bookId: number) {
   })
 
   const pathDetail = pathQuery.data
-  const resumePageId = useMemo(() => {
+  const serverResumePageId = useMemo(() => {
     const nodes = pathDetail?.pathNodes ?? []
     for (let i = nodes.length - 1; i >= 0; i -= 1) {
       if (nodes[i]?.pageId) return nodes[i].pageId
     }
     return null
   }, [pathDetail])
+
+  // 按钮文案可用设备进度兜底；进入故事时只把服务端有效进度作为显式 pageId，
+  // 设备进度由正文页在 path 查询结束后兜底，避免抢在较晚返回的服务端进度之前。
+  const resumePageId = useMemo(() => {
+    if (serverResumePageId != null) return serverResumePageId
+    if (chapter?.chapterId) {
+      const saved = getSavedStoryProgress(chapter.chapterId, versionId)
+      if (saved != null) return saved
+    }
+    return null
+  }, [serverResumePageId, chapter?.chapterId, versionId])
 
   const completed = Boolean(
     pathDetail?.storyPath.isComplete || runStateQuery.data?.isEnded,
@@ -108,6 +120,7 @@ export function useStoryCataloguePage(bookId: number) {
     chapter,
     completed,
     resumePageId,
+    serverResumePageId,
     showVersions,
     setShowVersions,
     showEndings,

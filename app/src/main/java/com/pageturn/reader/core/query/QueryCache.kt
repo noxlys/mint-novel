@@ -41,6 +41,7 @@ class QueryCache(
         var hasFetched: Boolean = false
         /** 主动失效（invalidate）后在下次刷新成功前始终保持，不受回前台跳过 stale 影响。 */
         var invalidated: Boolean = false
+        var invalidationEpoch: Long = 0L
         var lastData: Any? = null
         var hasData: Boolean = false
         var inFlight: Job? = null
@@ -130,22 +131,29 @@ class QueryCache(
                 entry.state.value = QueryState.Loading
             }
             entry.inFlight = scope.launch {
+                val requestEpoch = synchronized(lock) { entry.invalidationEpoch }
                 var attempt = 0
                 while (true) {
                     try {
                         val result = withContext(fetchDispatcher) { entry.fetcher() }
-                        val stored = synchronized(lock) {
-                            if (entry.hasData && result == entry.lastData) {
-                                entry.lastData
+                        val (stale, stored) = synchronized(lock) {
+                            if (entry.invalidationEpoch != requestEpoch) {
+                                true to null
                             } else {
-                                entry.lastData = result
-                                entry.hasData = true
-                                result
+                                val value = if (entry.hasData && result == entry.lastData) {
+                                    entry.lastData
+                                } else {
+                                    entry.lastData = result
+                                    entry.hasData = true
+                                    result
+                                }
+                                entry.lastFetchedAt = nowMs()
+                                entry.hasFetched = true
+                                entry.invalidated = false
+                                false to value
                             }
                         }
-                        entry.lastFetchedAt = nowMs()
-                        entry.hasFetched = true
-                        entry.invalidated = false
+                        if (stale) return@launch
                         entry.state.value = QueryState.Success(stored)
                         return@launch
                     } catch (e: CancellationException) {
@@ -158,10 +166,13 @@ class QueryCache(
                             delay(retryDelayMs)
                             continue
                         }
-                        entry.state.value = QueryState.Error(
-                            message = e.message ?: "加载失败，请稍后重试",
-                            data = if (entry.hasData) entry.lastData else null,
-                        )
+                        val stale = synchronized(lock) { entry.invalidationEpoch != requestEpoch }
+                        if (!stale) {
+                            entry.state.value = QueryState.Error(
+                                message = e.message ?: "加载失败，请稍后重试",
+                                data = if (entry.hasData) entry.lastData else null,
+                            )
+                        }
                         return@launch
                     }
                 }
@@ -179,6 +190,10 @@ class QueryCache(
             val hasSubscribers = synchronized(lock) {
                 entry.lastFetchedAt = 0L
                 entry.invalidated = true
+                entry.invalidationEpoch += 1
+                // 旧请求已过时：即使当前没有订阅者也取消，避免它迟到后把新状态写回去
+                entry.inFlight?.cancel()
+                entry.inFlight = null
                 entry.subscribers > 0
             }
             if (hasSubscribers) {

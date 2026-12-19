@@ -66,17 +66,27 @@ object StoryEngine {
         return null
     }
 
-    fun initialPageId(article: StoryArticle, pageIdParam: Long?, path: StoryPathDetail?): Long? {
+    fun initialPageId(
+        article: StoryArticle,
+        pageIdParam: Long?,
+        path: StoryPathDetail?,
+        localPageId: Long? = null,
+    ): Long? {
         fun exists(id: Long) = article.pages.any { it.id == id }
+        // 1. 显式 pageId
         if (pageIdParam != null && exists(pageIdParam)) return pageIdParam
+        // 2. 服务端有效进度（pathNodes 中最后一个有效页）
         if (path != null) {
             for (node in path.pathNodes.asReversed()) {
                 val pageId = node["pageId"].jsLong()
                 if (pageId != 0L && exists(pageId)) return pageId
             }
-            val entryId = path.storyEntry?.targetPageId
-            if (entryId != null && entryId != 0L && exists(entryId)) return entryId
         }
+        // 3. 设备上的已确认进度（服务端没有有效 pathNodes 时兜底；优先于章节入口）
+        if (localPageId != null && exists(localPageId)) return localPageId
+        // 4. 章节入口 → 起始页 → 第一页
+        val entryId = path?.storyEntry?.targetPageId
+        if (entryId != null && entryId != 0L && exists(entryId)) return entryId
         val startId = article.startPageId
         if (startId != null && startId != 0L && exists(startId)) return startId
         return article.pages.firstOrNull()?.id

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { getBookComments, getBookDetail } from '../../api/book'
 import { addBookshelfBook, cancelBookshelfBook } from '../../api/shelf'
 import { useToast } from '../../lib/useToast'
@@ -6,6 +7,7 @@ import { useToast } from '../../lib/useToast'
 export function useBookDetailPage(bookId: number) {
   const queryClient = useQueryClient()
   const { message: toastMessage, showToast } = useToast()
+  const [confirmedShelf, setConfirmedShelf] = useState<boolean | null>(null)
 
   const bookQuery = useQuery({
     queryKey: ['book', 'detail', bookId],
@@ -18,9 +20,15 @@ export function useBookDetailPage(bookId: number) {
     enabled: bookId > 0,
   })
 
+  // 详情重试成功后与服务端对齐；失败保留旧数据时以已确认写入结果为准
+  useEffect(() => {
+    if (bookQuery.data) setConfirmedShelf(null)
+  }, [bookQuery.data])
+
   const addShelf = useMutation({
     mutationFn: () => addBookshelfBook(bookId),
     onSuccess: () => {
+      setConfirmedShelf(true)
       showToast('已加入书架')
       void queryClient.invalidateQueries({ queryKey: ['book', 'detail', bookId] })
       void queryClient.invalidateQueries({ queryKey: ['shelf'] })
@@ -31,6 +39,7 @@ export function useBookDetailPage(bookId: number) {
   const removeShelf = useMutation({
     mutationFn: () => cancelBookshelfBook(bookId),
     onSuccess: () => {
+      setConfirmedShelf(false)
       showToast('已移出书架')
       void queryClient.invalidateQueries({ queryKey: ['book', 'detail', bookId] })
       void queryClient.invalidateQueries({ queryKey: ['shelf'] })
@@ -43,6 +52,7 @@ export function useBookDetailPage(bookId: number) {
     commentsQuery,
     addShelf,
     removeShelf,
+    isInBookshelf: confirmedShelf ?? bookQuery.data?.isInBookshelf ?? false,
     toastMessage,
   }
 }

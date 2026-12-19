@@ -41,6 +41,20 @@ class BookDetailViewModel(
     private val _shelfPending = MutableStateFlow(false)
     val shelfPending: StateFlow<Boolean> = _shelfPending.asStateFlow()
 
+    /** 已确认成功的写操作结果，详情刷新失败/旧数据时优先展示；刷新成功后与服务端对齐清空。 */
+    private val _confirmedShelf = MutableStateFlow<Boolean?>(null)
+    val confirmedShelf: StateFlow<Boolean?> = _confirmedShelf.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            bookState.collect { state ->
+                if (state is QueryState.Success) {
+                    _confirmedShelf.value = null
+                }
+            }
+        }
+    }
+
     private val _toast = MutableStateFlow("")
     val toast: StateFlow<String> = _toast.asStateFlow()
     private var toastJob: Job? = null
@@ -64,6 +78,7 @@ class BookDetailViewModel(
             _shelfPending.value = true
             try {
                 graph.shelfApi.addBookshelfBook(bookId)
+                _confirmedShelf.value = true
                 showToast("已加入书架")
                 cache.invalidate(listOf("book", "detail", bookId))
                 cache.invalidate(listOf("shelf"))
@@ -83,6 +98,7 @@ class BookDetailViewModel(
             _shelfPending.value = true
             try {
                 graph.shelfApi.cancelBookshelfBook(bookId)
+                _confirmedShelf.value = false
                 showToast("已移出书架")
                 cache.invalidate(listOf("book", "detail", bookId))
                 cache.invalidate(listOf("shelf"))

@@ -13,6 +13,9 @@ import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.prefs.AppPrefs
 import com.pageturn.reader.core.prefs.ReaderSettings
 import com.pageturn.reader.core.prefs.ReaderSettingsController
+import com.pageturn.reader.core.prefs.StoryProgressStore
+import com.pageturn.reader.core.prefs.StoryProgressWriter
+import com.pageturn.reader.core.prefs.storyProgressKey
 import androidx.lifecycle.ViewModelStore
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
@@ -45,6 +48,22 @@ import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelTest {
+
+    private class FakeProgressStore(
+        initial: Map<Pair<Long, Long>, Long> = emptyMap(),
+    ) : StoryProgressStore {
+        val values = initial.toMutableMap()
+        val cleared = mutableListOf<Pair<Long, Long>>()
+        override fun get(articleId: Long, versionId: Long): Long? = values[articleId to versionId]
+        override fun save(articleId: Long, versionId: Long, pageId: Long) {
+            values[articleId to versionId] = pageId
+        }
+
+        override fun clear(articleId: Long, versionId: Long) {
+            cleared += articleId to versionId
+            values.remove(articleId to versionId)
+        }
+    }
 
     private class FakeSettingsController : ReaderSettingsController {
         private val _settings = MutableStateFlow(ReaderSettings())
@@ -133,7 +152,7 @@ class ViewModelTest {
             val requests = mutableListOf<Request>()
             val api = StoryApi(ApiClient(TestFixtures.routingClient(emptyMap(), emptyMap(), requests), { "http://test.local" }))
             val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
-            val vm = StoryStageViewModel(cache, api, this, articleId = 0, bookIdParam = 0, pageIdParam = null)
+            val vm = StoryStageViewModel(cache, api, FakeProgressStore(), this, articleId = 0, bookIdParam = 0, pageIdParam = null)
             advanceUntilIdle()
             val state = vm.articleState.value
             assertTrue(state is QueryState.Success && state.data == null)
@@ -162,7 +181,8 @@ class ViewModelTest {
             )
             val api = StoryApi(ApiClient(client, { "http://test.local" }, ioDispatcher = Dispatchers.Unconfined))
             val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
-            val vm = StoryStageViewModel(cache, api, this, articleId = 3001, bookIdParam = 201, pageIdParam = null)
+            val progress = FakeProgressStore()
+            val vm = StoryStageViewModel(cache, api, progress, this, articleId = 3001, bookIdParam = 201, pageIdParam = null)
             val store = ViewModelStore().also { it.put("vm", vm) }
             val job = backgroundScope.launch { vm.articleState.collect { } }
             runCurrent()
@@ -176,6 +196,149 @@ class ViewModelTest {
             val recordIndex = requests.indexOfFirst { actionOf(it) == "interactive_story/record_node" }
             val pathAfter = requests.drop(recordIndex + 1).any { actionOf(it) == "interactive_story/path_detail" }
             assertTrue("record_node 成功后应重新拉取 path_detail", pathAfter)
+            assertEquals("record_node 成功后应保存已确认进度", 101L, progress.get(3001L, 1L))
+            job.cancel()
+            store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun storyRoutes(pathDetailJson: String? = null): Map<String, String> = mapOf(
+        "get_article_data" to TestFixtures.readResource("get_article_data__article_id-3001.json"),
+        "interactive_story/version_list" to TestFixtures.readResource("interactive_story__version_list__book_id-201.json"),
+        "interactive_story/path_detail" to (
+            pathDetailJson ?: TestFixtures.readResource("interactive_story__path_detail__book_id-201.json")
+            ),
+        "interactive_story/current_run_state" to TestFixtures.readResource("interactive_story__current_run_state__book_id-201.json"),
+        "interactive_story/record_node" to """{"code":1,"message":"success","data":{}}""",
+        "interactive_story/replay" to """{"code":1,"message":"success","data":{}}""",
+    )
+
+    @Test
+    fun storyStageUsesDeviceProgressOnlyWhenServerHasNoValidProgress() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val routes = storyRoutes()
+            val api = StoryApi(
+                ApiClient(
+                    TestFixtures.routingClient(routes, mapOf("interactive_story/record_node" to "POST"), null),
+                    { "http://test.local" },
+                    ioDispatcher = Dispatchers.Unconfined,
+                ),
+            )
+            val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
+            val progress = FakeProgressStore(mapOf((3001L to 1L) to 103L))
+            val vm = StoryStageViewModel(cache, api, progress, this, articleId = 3001, bookIdParam = 201, pageIdParam = null)
+            val store = ViewModelStore().also { it.put("vm", vm) }
+            val job = backgroundScope.launch { vm.articleState.collect { } }
+            advanceUntilIdle()
+            assertEquals("服务端 pathNodes 为空时用设备已确认进度兜底", 103L, vm.engineState.value.currentPageId)
+            job.cancel()
+            store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun storyStagePriorityExplicitAndServerOverDeviceProgress() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val serverPath = """{"code":1,"message":"success","data":{"storyEntry":{"targetPageId":101},"pathNodes":[{"pageId":104}],"storyPath":{"isComplete":false}}}"""
+            val routes = storyRoutes(serverPath)
+            val api = StoryApi(
+                ApiClient(
+                    TestFixtures.routingClient(routes, mapOf("interactive_story/record_node" to "POST"), null),
+                    { "http://test.local" },
+                    ioDispatcher = Dispatchers.Unconfined,
+                ),
+            )
+            val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
+            val progress = FakeProgressStore(mapOf((3001L to 1L) to 103L))
+            val vm = StoryStageViewModel(cache, api, progress, this, articleId = 3001, bookIdParam = 201, pageIdParam = null)
+            val store = ViewModelStore().also { it.put("vm", vm) }
+            val job = backgroundScope.launch { vm.articleState.collect { } }
+            advanceUntilIdle()
+            assertEquals("服务端有效 pathNodes 优先于设备进度", 104L, vm.engineState.value.currentPageId)
+            job.cancel()
+
+            val cache2 = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
+            val progress2 = FakeProgressStore(mapOf((3001L to 1L) to 103L))
+            val vmExplicit = StoryStageViewModel(cache2, api, progress2, this, articleId = 3001, bookIdParam = 201, pageIdParam = 102L)
+            store.put("vm2", vmExplicit)
+            val job2 = backgroundScope.launch { vmExplicit.articleState.collect { } }
+            advanceUntilIdle()
+            assertEquals("显式 pageId 最优先", 102L, vmExplicit.engineState.value.currentPageId)
+            job2.cancel()
+            store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun storyProgressKeyIsolatesServiceChapterAndVersion() {
+        val a = storyProgressKey("http://service-a:8787/", 3001, 1)
+        val b = storyProgressKey("http://service-b:8787", 3001, 1)
+        val c = storyProgressKey("http://service-a:8787", 3002, 1)
+        val d = storyProgressKey("http://service-a:8787", 3001, 2)
+        assertEquals(storyProgressKey("http://service-a:8787", 3001, 1), a)
+        assertTrue(setOf(a, b, c, d).size == 4)
+    }
+
+    @Test
+    fun storyProgressWriterIgnoresLateOldResponse() {
+        val store = FakeProgressStore()
+        val writer = StoryProgressWriter(store)
+        val oldToken = writer.begin()
+        val newToken = writer.begin()
+        // 后续页先确认，旧页响应迟到
+        writer.commit(newToken, 3001L, 1L, 42726L)
+        writer.commit(oldToken, 3001L, 1L, 42725L)
+        assertEquals(42726L, store.get(3001L, 1L))
+    }
+
+    @Test
+    fun storyProgressWriterClearInvalidatesInFlightOldResponse() {
+        val store = FakeProgressStore(mapOf((3001L to 1L) to 42726L))
+        val writer = StoryProgressWriter(store)
+        val oldToken = writer.begin()
+        // 重玩成功先清理并让在途旧请求失效
+        writer.clear(3001L, 1L)
+        writer.commit(oldToken, 3001L, 1L, 42726L)
+        assertEquals(null, store.get(3001L, 1L))
+        // 重玩后的新页请求可正常写入
+        val newToken = writer.begin()
+        writer.commit(newToken, 3001L, 1L, 42725L)
+        assertEquals(42725L, store.get(3001L, 1L))
+    }
+
+    @Test
+    fun storyStageReplayClearsDeviceProgress() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val routes = storyRoutes()
+            val client = TestFixtures.routingClient(
+                routes,
+                mapOf(
+                    "interactive_story/record_node" to "POST",
+                    "interactive_story/replay" to "POST",
+                ),
+                null,
+            )
+            val api = StoryApi(ApiClient(client, { "http://test.local" }, ioDispatcher = Dispatchers.Unconfined))
+            val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
+            val progress = FakeProgressStore(mapOf((3001L to 1L) to 101L))
+            val vm = StoryStageViewModel(cache, api, progress, this, articleId = 3001, bookIdParam = 201, pageIdParam = null)
+            val store = ViewModelStore().also { it.put("vm", vm) }
+            val job = backgroundScope.launch { vm.articleState.collect { } }
+            advanceUntilIdle()
+            vm.setVisible(true)
+            advanceUntilIdle()
+            vm.replay()
+            advanceUntilIdle()
+            assertTrue("重玩成功应清理设备旧进度", (3001L to 1L) in progress.cleared)
             job.cancel()
             store.clear()
         } finally {

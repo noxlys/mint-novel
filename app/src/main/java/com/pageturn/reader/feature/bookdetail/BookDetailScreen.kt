@@ -70,6 +70,7 @@ fun BookDetailScreen(
     val bookState by vm.bookState.collectAsStateWithLifecycle()
     val commentsState by vm.commentsState.collectAsStateWithLifecycle()
     val shelfPending by vm.shelfPending.collectAsStateWithLifecycle()
+    val confirmedShelf by vm.confirmedShelf.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
     val apiBase = graph.prefs.apiBase()
     SystemBarAppearance()
@@ -105,6 +106,7 @@ fun BookDetailScreen(
                                 isInteractive = isInteractive,
                                 commentsState = commentsState,
                                 shelfPending = shelfPending,
+                                isInBookshelf = confirmedShelf ?: data.isInBookshelf,
                                 apiBase = apiBase,
                                 onOpenChapter = ::openChapter,
                                 onAddShelf = vm::addShelf,
@@ -129,6 +131,7 @@ fun BookDetailScreen(
                                 isInteractive = isInteractive,
                                 commentsState = commentsState,
                                 shelfPending = shelfPending,
+                                isInBookshelf = confirmedShelf ?: data.isInBookshelf,
                                 apiBase = apiBase,
                                 onOpenChapter = ::openChapter,
                                 onAddShelf = vm::addShelf,
@@ -167,6 +170,7 @@ private fun BookDetailBody(
     isInteractive: Boolean,
     commentsState: QueryState<List<BookComment>>,
     shelfPending: Boolean,
+    isInBookshelf: Boolean,
     apiBase: String,
     onOpenChapter: (Long) -> Unit,
     onAddShelf: () -> Unit,
@@ -268,13 +272,13 @@ private fun BookDetailBody(
             ActionButton(
                 text = when {
                     shelfPending -> "处理中…"
-                    book.isInBookshelf -> "移出书架"
+                    isInBookshelf -> "移出书架"
                     else -> "加入书架"
                 },
                 primary = false,
                 enabled = !shelfPending,
                 modifier = Modifier.weight(1f),
-                onClick = { if (book.isInBookshelf) onRemoveShelf() else onAddShelf() },
+                onClick = { if (isInBookshelf) onRemoveShelf() else onAddShelf() },
             )
         }
 

@@ -97,19 +97,20 @@ fun StoryCatalogueScreen(
     // 系统返回键与左上返回一致（深链进入时兜底到 HomeStory，普通进入时 pop 回上一页）
     BackHandler { onBack() }
 
-    val book = (bookState as? QueryState.Success)?.data
-    val versionsData = (versionsState as? QueryState.Success)?.data
+    // 有旧数据时刷新失败仍照常渲染内容，同时显示错误提示（对应 React 各查询独立渲染）
+    val book = (bookState as? QueryState.Success)?.data ?: (bookState as? QueryState.Error)?.data
+    val versionsData = (versionsState as? QueryState.Success)?.data ?: (versionsState as? QueryState.Error)?.data
     val versions = versionsData?.versions ?: emptyList()
     val activeVersion = versions.firstOrNull { it.versionId == versionsData?.activeVersionId } ?: versions.firstOrNull()
     val chapter: ChapterBrief? = chapters.getOrNull(chapterIndex)
-    val pathDetail = (pathState as? QueryState.Success)?.data
+    val pathDetail = (pathState as? QueryState.Success)?.data ?: (pathState as? QueryState.Error)?.data
     val resumePageId = remember(pathDetail) {
         pathDetail?.pathNodes.orEmpty().asReversed().firstNotNullOfOrNull { node ->
             node["pageId"].jsLong().takeIf { it != 0L }
         }
     }
-    val completed = pathDetail?.storyPath?.isComplete == true ||
-        ((runState as? QueryState.Success)?.data?.isEnded == true)
+    val runData = (runState as? QueryState.Success)?.data ?: (runState as? QueryState.Error)?.data
+    val completed = pathDetail?.storyPath?.isComplete == true || runData?.isEnded == true
 
     val loading = bookState is QueryState.Loading || versionsState is QueryState.Loading
     val error = bookState is QueryState.Error || versionsState is QueryState.Error
@@ -159,23 +160,28 @@ fun StoryCatalogueScreen(
 
             if (loading) {
                 Skeleton(rows = 3)
-            } else if (error) {
-                ErrorView(message = "加载失败", onRetry = vm::retry)
-            } else if (book == null) {
-                Empty(description = "互动小说不存在")
-            } else if (chapter != null) {
-                CatalogueBody(
-                    book = book,
-                    chapter = chapter,
-                    chapters = chapters,
-                    chapterIndex = chapterIndex,
-                    completed = completed,
-                    resumePageId = resumePageId,
-                    pathError = pathState is QueryState.Error,
-                    apiBase = apiBase,
-                    onSelectChapter = vm::selectChapter,
-                    onEnter = enterStory,
-                )
+            } else {
+                if (error) {
+                    ErrorView(message = "加载失败", onRetry = vm::retry)
+                }
+                if (book == null) {
+                    if (bookState is QueryState.Success) {
+                        Empty(description = "互动小说不存在")
+                    }
+                } else if (chapter != null) {
+                    CatalogueBody(
+                        book = book,
+                        chapter = chapter,
+                        chapters = chapters,
+                        chapterIndex = chapterIndex,
+                        completed = completed,
+                        resumePageId = resumePageId,
+                        pathError = pathState is QueryState.Error,
+                        apiBase = apiBase,
+                        onSelectChapter = vm::selectChapter,
+                        onEnter = enterStory,
+                    )
+                }
             }
         }
 
@@ -206,9 +212,9 @@ fun StoryCatalogueScreen(
             toastMessage = toast,
         ) {
             EndingsSheetContent(
-                endings = (endingsState as? QueryState.Success)?.data?.endings ?: emptyList(),
+                endings = ((endingsState as? QueryState.Success)?.data ?: (endingsState as? QueryState.Error)?.data)?.endings ?: emptyList(),
                 loading = endingsState is QueryState.Loading,
-                outcomesTotalNumber = (endingsState as? QueryState.Success)?.data?.outcomesTotalNumber ?: 0L,
+                outcomesTotalNumber = ((endingsState as? QueryState.Success)?.data ?: (endingsState as? QueryState.Error)?.data)?.outcomesTotalNumber ?: 0L,
             )
         }
 

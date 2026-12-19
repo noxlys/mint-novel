@@ -152,7 +152,8 @@ class StoryCatalogueViewModel(
     private var toastJob: Job? = null
 
     private fun onlineChapters(state: QueryState<StoryBookDetail?>): List<ChapterBrief> {
-        return (state as? QueryState.Success)?.data?.chapters?.filter { it.isOnline } ?: emptyList()
+        val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
+        return data?.chapters?.filter { it.isOnline } ?: emptyList()
     }
 
     private fun onlineChaptersFlow(): Flow<List<ChapterBrief>> = bookState.map { onlineChapters(it) }

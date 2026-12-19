@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import com.pageturn.reader.ApkProvider
 import com.pageturn.reader.core.network.ApiJson
 import com.pageturn.reader.core.network.jsLong
@@ -302,9 +303,10 @@ class UpdateManager(
                     Uri.parse("package:${appContext.packageName}"),
                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                 appContext.startActivity(intent)
-                showToast("请允许安装未知应用，返回后将自动安装")
+                // 系统 Toast 会显示在设置页之上（应用内浮层会被系统设置页挡住）
+                Toast.makeText(appContext, "请允许安装未知应用，返回后将自动安装", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
-                showToast("请到系统设置中允许安装未知应用")
+                Toast.makeText(appContext, "请到系统设置中允许安装未知应用", Toast.LENGTH_LONG).show()
             }
             return
         }

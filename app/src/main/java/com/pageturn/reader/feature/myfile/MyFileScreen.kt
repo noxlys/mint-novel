@@ -72,7 +72,18 @@ fun MyFileScreen(
         ) {
             when (val state = statState) {
                 QueryState.Loading -> Skeleton(rows = 4)
-                is QueryState.Error -> ErrorView(onRetry = vm::retryStat)
+                is QueryState.Error -> {
+                    ErrorView(onRetry = vm::retryStat)
+                    val data = state.data
+                    if (data != null) {
+                        MyFileBody(
+                            stat = data,
+                            weekState = weekState,
+                            userLevel = userLevel,
+                            onRetryWeek = vm::retryWeek,
+                        )
+                    }
+                }
                 is QueryState.Success -> MyFileBody(
                     stat = state.data,
                     weekState = weekState,
@@ -155,8 +166,11 @@ private fun MyFileBody(
                         modifier = Modifier.noRippleClickable(onClick = onRetryWeek).padding(horizontal = 4.dp),
                     )
                 }
-                is QueryState.Success -> {
-                    val days = weekState.data.readDaysInfos
+                is QueryState.Success -> Unit
+            }
+            val weekData = (weekState as? QueryState.Success)?.data ?: (weekState as? QueryState.Error)?.data
+            if (weekData != null) {
+                    val days = weekData.readDaysInfos
                     if (days.isNotEmpty()) {
                         val maxMinutes = max(1L, days.maxOf { it.readMinutes })
                         Row(
@@ -200,7 +214,6 @@ private fun MyFileBody(
                         }
                     }
                 }
-            }
         }
 
         CardBox {

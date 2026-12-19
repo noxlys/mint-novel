@@ -29,6 +29,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -181,7 +186,7 @@ fun ReaderScreen(
     val markDonePending by vm.markDonePending.collectAsStateWithLifecycle()
     val saveNotePending by vm.saveNotePending.collectAsStateWithLifecycle()
     val submitAnswerPending by vm.submitAnswerPending.collectAsStateWithLifecycle()
-    val noteContent by vm.noteContent.collectAsStateWithLifecycle()
+    val noteClearTick by vm.noteClearTick.collectAsStateWithLifecycle()
     val quizAnswers by vm.quizAnswers.collectAsStateWithLifecycle()
     val quizSubmitted by vm.quizSubmitted.collectAsStateWithLifecycle()
     val toast by vm.toast.collectAsStateWithLifecycle()
@@ -372,11 +377,10 @@ fun ReaderScreen(
             NotesSheetContent(
                 sheet = notesSheet,
                 notesState = notesState,
-                noteContent = noteContent,
+                noteClearTick = noteClearTick,
                 saveNotePending = saveNotePending,
                 palette = palette,
                 onRetry = vm::retryNotes,
-                onContentChange = vm::setNoteContent,
                 onSave = vm::saveNote,
                 onDelete = vm::deleteNote,
             )
@@ -593,7 +597,7 @@ private fun ReaderArticle(
                 Spacer(modifier = Modifier.height(28.dp))
             }
         }
-        itemsIndexed(article.paragraphs, key = { _, paragraph -> paragraph.id }) { index, paragraph ->
+        itemsIndexed(article.paragraphs, key = { index, paragraph -> "$index-${paragraph.id}" }) { index, paragraph ->
             ParagraphBlock(
                 paragraph = paragraph,
                 userStarWords = article.userStarWords,
@@ -654,12 +658,23 @@ private fun ParagraphBlock(
     val contentFontSize = (fontSize / designScale).sp
     val contentLineHeight = (fontSize * 1.9f / designScale).sp
 
+    // 只根据本段涉及到的句子/生词派生 key，展开一句译文不会让所有段落重建
+    val paragraphSentenceIds = remember(paragraph) { paragraph.sentences.map { it.id }.toSet() }
+    val paragraphExpanded = remember(expandedSentences, paragraphSentenceIds) {
+        expandedSentences.filterTo(mutableSetOf()) { it in paragraphSentenceIds }
+    }
+    val paragraphWords = remember(paragraph) {
+        paragraph.sentences.flatMap { s -> s.words.map { it.text.lowercase() } }.toSet()
+    }
+    val paragraphAdded = remember(addedWords, paragraphWords) {
+        addedWords.filterTo(mutableSetOf()) { it in paragraphWords }
+    }
     val segments = remember(
         paragraph,
         userStarWords,
-        addedWords,
+        paragraphAdded,
         showTranslation,
-        expandedSentences,
+        paragraphExpanded,
         palette.text,
         palette.secondary,
         palette.borderStrong,
@@ -667,9 +682,9 @@ private fun ParagraphBlock(
         buildParagraphSegments(
             paragraph = paragraph,
             userStarWords = userStarWords,
-            addedWords = addedWords,
+            addedWords = paragraphAdded,
             showTranslation = showTranslation,
-            expanded = expandedSentences,
+            expanded = paragraphExpanded,
             textColor = palette.text,
             secondaryColor = palette.secondary,
             borderStrong = palette.borderStrong,
@@ -1282,32 +1297,50 @@ private fun ReaderSwitch(checked: Boolean, onToggle: () -> Unit) {
 private fun NotesSheetContent(
     sheet: ReaderSheet.Notes?,
     notesState: QueryState<List<NoteItem>>,
-    noteContent: String,
+    noteClearTick: Int,
     saveNotePending: Boolean,
     palette: ReaderPalette,
     onRetry: () -> Unit,
-    onContentChange: (String) -> Unit,
-    onSave: () -> Unit,
+    onSave: (String) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
+    // 笔记输入交给 Compose TextFieldState（避免拼音输入法丢字），500 字上限用 InputTransformation
+    val inputState = rememberTextFieldState()
+    LaunchedEffect(noteClearTick) {
+        if (noteClearTick > 0 && inputState.text.isNotEmpty()) inputState.clearText()
+    }
+    val noteContent = inputState.text.toString()
     Column(modifier = Modifier.fillMaxWidth()) {
         val sentenceText = sheet?.sentenceText
         if (!sentenceText.isNullOrEmpty()) {
             ContextBox(label = "选中句子", english = sentenceText, chinese = null, palette = palette)
         }
+        val notes = (notesState as? QueryState.Success)?.data ?: (notesState as? QueryState.Error)?.data
         when (notesState) {
             QueryState.Loading -> SheetHint("加载中…", palette)
-            is QueryState.Error -> SheetHintWithRetry("笔记加载失败", palette, onRetry)
+            is QueryState.Error -> {
+                SheetHintWithRetry("笔记加载失败", palette, onRetry)
+                if (!notes.isNullOrEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        notes.forEach { note ->
+                            NoteRow(note = note, palette = palette, onDelete = onDelete)
+                        }
+                    }
+                }
+            }
             is QueryState.Success -> {
-                val notes = notesState.data ?: emptyList()
-                if (notes.isEmpty()) {
+                val current = notes ?: emptyList()
+                if (current.isEmpty()) {
                     SheetHint("还没有笔记", palette)
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        notes.forEach { note ->
+                        current.forEach { note ->
                             NoteRow(note = note, palette = palette, onDelete = onDelete)
                         }
                     }
@@ -1319,8 +1352,8 @@ private fun NotesSheetContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BasicTextField(
-                value = noteContent,
-                onValueChange = onContentChange,
+                state = inputState,
+                inputTransformation = InputTransformation.maxLength(500),
                 textStyle = AppTextStyle.copy(
                     color = palette.text,
                     fontSize = 14.sp,
@@ -1328,7 +1361,7 @@ private fun NotesSheetContent(
                 ),
                 cursorBrush = SolidColor(Tokens.Primary),
                 modifier = Modifier.fillMaxWidth(),
-                decorationBox = { innerTextField ->
+                decorator = TextFieldDecorator { innerTextField ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1352,7 +1385,7 @@ private fun NotesSheetContent(
             PrimaryButton(
                 text = if (saveNotePending) "保存中…" else "保存笔记",
                 enabled = noteContent.trim().isNotEmpty() && !saveNotePending,
-                onClick = onSave,
+                onClick = { onSave(noteContent) },
             )
         }
     }

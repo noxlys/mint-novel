@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -17,7 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -83,22 +85,38 @@ fun WordbookScreen(
                 is QueryState.Error -> ErrorView(onRetry = vm::retry)
                 is QueryState.Success -> {
                     val successData = state.data
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 90.dp),
+                    val sheetWords = successData.starWordsList
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 90.dp),
                     ) {
-                        Hero(successData)
-                        WordsSheet(
-                            words = successData.starWordsList,
-                            selecting = selecting,
-                            selected = selected,
-                            onToggleSelecting = vm::toggleSelecting,
-                            onToggleWord = vm::toggleWord,
-                            onGoRead = { onNavigate(Recommend) },
-                        )
+                        item(key = "hero") { Hero(successData) }
+                        item(key = "sheet-header") {
+                            WordSheetHeader(
+                                words = sheetWords,
+                                selecting = selecting,
+                                onToggleSelecting = vm::toggleSelecting,
+                            )
+                            if (sheetWords.isEmpty()) {
+                                WordSheetEmpty(onGoRead = { onNavigate(Recommend) })
+                            }
+                        }
+                        itemsIndexed(sheetWords, key = { _, item -> item.word }) { _, item ->
+                            Box(
+                                modifier = Modifier.wordSheetFrame(topRounded = false)
+                                    .padding(horizontal = 16.dp),
+                            ) {
+                                WordRow(
+                                    item = item,
+                                    selecting = selecting,
+                                    checked = selected.contains(item.word),
+                                    onToggle = { vm.toggleWord(item.word) },
+                                )
+                            }
+                        }
+                        if (sheetWords.isNotEmpty()) {
+                            item(key = "sheet-hint") { WordSheetHint() }
+                        }
                     }
                 }
             }
@@ -209,54 +227,59 @@ private fun LegendItem(label: String, count: Long, dotColor: Color) {
     }
 }
 
+private fun Modifier.wordSheetFrame(topRounded: Boolean): Modifier = this
+    .padding(horizontal = 12.dp)
+    .then(
+        if (topRounded) Modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) else Modifier,
+    )
+    .background(Tokens.Bg)
+    .drawBehind {
+        val stroke = 1.dp.toPx()
+        val r = 16.dp.toPx()
+        val borderColor = Color(0xFFE6F4F3)
+        val w = size.width
+        val h = size.height
+        val half = stroke / 2f
+        if (topRounded) {
+            drawLine(borderColor, Offset(half, h), Offset(half, r), stroke)
+            drawArc(
+                color = borderColor,
+                startAngle = 180f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(half, half),
+                size = Size(r * 2, r * 2),
+                style = Stroke(stroke),
+            )
+            drawLine(borderColor, Offset(r, half), Offset(w - r, half), stroke)
+            drawArc(
+                color = borderColor,
+                startAngle = 270f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(w - half - r * 2, half),
+                size = Size(r * 2, r * 2),
+                style = Stroke(stroke),
+            )
+            drawLine(borderColor, Offset(w - half, r), Offset(w - half, h), stroke)
+        } else {
+            drawLine(borderColor, Offset(half, 0f), Offset(half, h), stroke)
+            drawLine(borderColor, Offset(w - half, 0f), Offset(w - half, h), stroke)
+        }
+    }
+
 @Composable
-private fun WordsSheet(
+private fun WordSheetHeader(
     words: List<StarWord>,
     selecting: Boolean,
-    selected: Set<String>,
     onToggleSelecting: () -> Unit,
-    onToggleWord: (String) -> Unit,
-    onGoRead: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(Tokens.Bg)
-            .drawBehind {
-                val stroke = 1.dp.toPx()
-                val r = 16.dp.toPx()
-                val borderColor = Color(0xFFE6F4F3)
-                val w = size.width
-                val h = size.height
-                val half = stroke / 2f
-                drawLine(borderColor, Offset(half, h), Offset(half, r), stroke)
-                drawArc(
-                    color = borderColor,
-                    startAngle = 180f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(half, half),
-                    size = Size(r * 2, r * 2),
-                    style = Stroke(stroke),
-                )
-                drawLine(borderColor, Offset(r, half), Offset(w - r, half), stroke)
-                drawArc(
-                    color = borderColor,
-                    startAngle = 270f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(w - half - r * 2, half),
-                    size = Size(r * 2, r * 2),
-                    style = Stroke(stroke),
-                )
-                drawLine(borderColor, Offset(w - half, r), Offset(w - half, h), stroke)
-            }
+        modifier = Modifier.wordSheetFrame(topRounded = true)
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -277,53 +300,55 @@ private fun WordsSheet(
                 )
             }
         }
+    }
+}
 
-        if (words.isEmpty()) {
-            Empty(
-                description = "还没有收藏的单词，去阅读中查词加入吧",
-                action = {
-                    // 与 v2 实际渲染一致：.primaryButton width:100% 落在收缩的 .action 里，按钮跟随文字宽度呈圆形
-                    Box(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Tokens.Primary)
-                            .noRippleClickable(onClick = onGoRead),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "去阅读",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                },
-            )
-        } else {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                words.forEach { item ->
-                    WordRow(
-                        item = item,
-                        selecting = selecting,
-                        checked = selected.contains(item.word),
-                        onToggle = { onToggleWord(item.word) },
-                    )
-                }
-                Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
-                    Spacer(modifier = Modifier.height(14.dp))
+@Composable
+private fun WordSheetEmpty(onGoRead: () -> Unit) {
+    Column(
+        modifier = Modifier.wordSheetFrame(topRounded = false)
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    ) {
+        Empty(
+            description = "还没有收藏的单词，去阅读中查词加入吧",
+            action = {
+                // 与 v2 实际渲染一致：.primaryButton width:100% 落在收缩的 .action 里，按钮跟随文字宽度呈圆形
+                Box(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Tokens.Primary)
+                        .noRippleClickable(onClick = onGoRead),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = "列表仅展示500词，更多单词请前往【单词巩固】科学复习吧",
-                        color = Tokens.TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 19.2.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        text = "去阅读",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-            }
-        }
+            },
+        )
+    }
+}
+
+@Composable
+private fun WordSheetHint() {
+    Column(
+        modifier = Modifier.wordSheetFrame(topRounded = false)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "列表仅展示500词，更多单词请前往【单词巩固】科学复习吧",
+            color = Tokens.TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 19.2.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

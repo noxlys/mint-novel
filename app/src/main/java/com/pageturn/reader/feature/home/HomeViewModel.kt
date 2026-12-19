@@ -37,11 +37,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
     val quote: StateFlow<DailyQuote?> = quoteState
-        .map { (it as? QueryState.Success)?.data }
+        .map { (it as? QueryState.Success)?.data ?: (it as? QueryState.Error)?.data }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val freeBook: StateFlow<DailyFreeBook?> = freeBookState
-        .map { (it as? QueryState.Success)?.data }
+        .map { (it as? QueryState.Success)?.data ?: (it as? QueryState.Error)?.data }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _switchPending = MutableStateFlow(false)

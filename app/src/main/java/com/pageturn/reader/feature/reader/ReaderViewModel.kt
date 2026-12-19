@@ -112,8 +112,8 @@ class ReaderViewModel(
     private val _submitAnswerPending = MutableStateFlow(false)
     val submitAnswerPending: StateFlow<Boolean> = _submitAnswerPending.asStateFlow()
 
-    private val _noteContent = MutableStateFlow("")
-    val noteContent: StateFlow<String> = _noteContent.asStateFlow()
+    private val _noteClearTick = MutableStateFlow(0)
+    val noteClearTick: StateFlow<Int> = _noteClearTick.asStateFlow()
 
     private val _quizAnswers = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val quizAnswers: StateFlow<Map<Long, Int>> = _quizAnswers.asStateFlow()
@@ -172,7 +172,6 @@ class ReaderViewModel(
     }
 
     fun closeSheet() {
-        _noteContent.value = ""
         _sheet.value = null
     }
 
@@ -182,13 +181,8 @@ class ReaderViewModel(
         _expandedSentences.value = emptySet()
         _addedWords.value = emptySet()
         _justDone.value = false
-        _noteContent.value = ""
         _quizAnswers.value = emptyMap()
         _quizSubmitted.value = false
-    }
-
-    fun setNoteContent(text: String) {
-        _noteContent.value = text.take(500)
     }
 
     fun retryArticle() = cache.invalidate(listOf("article", articleId))
@@ -228,16 +222,16 @@ class ReaderViewModel(
         }
     }
 
-    fun saveNote() {
-        val content = _noteContent.value.trim()
-        if (content.isEmpty() || _saveNotePending.value) return
+    fun saveNote(content: String) {
+        val trimmed = content.trim()
+        if (trimmed.isEmpty() || _saveNotePending.value) return
         val sheet = _sheet.value
         val sentenceId = (sheet as? ReaderSheet.Notes)?.sentenceId?.toString()
         graph.mutationScope.launch {
             _saveNotePending.value = true
             try {
-                readerApi.addNote(articleId, sentenceId, content)
-                _noteContent.value = ""
+                readerApi.addNote(articleId, sentenceId, trimmed)
+                _noteClearTick.value = _noteClearTick.value + 1
                 showToast("笔记已保存")
                 cache.invalidate(listOf("notes", articleId))
             } catch (e: CancellationException) {

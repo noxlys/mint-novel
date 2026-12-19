@@ -94,7 +94,24 @@ fun BookDetailScreen(
             ) {
                 when (val state = bookState) {
                     QueryState.Loading -> Skeleton(rows = 4)
-                    is QueryState.Error -> ErrorView(onRetry = vm::retryBook)
+                    is QueryState.Error -> {
+                        ErrorView(onRetry = vm::retryBook)
+                        val data = state.data
+                        if (data != null) {
+                            BookDetailBody(
+                                book = data,
+                                chapters = chapters,
+                                isInteractive = isInteractive,
+                                commentsState = commentsState,
+                                shelfPending = shelfPending,
+                                apiBase = apiBase,
+                                onOpenChapter = ::openChapter,
+                                onAddShelf = vm::addShelf,
+                                onRemoveShelf = vm::removeShelf,
+                                onRetryComments = vm::retryComments,
+                            )
+                        }
+                    }
                     is QueryState.Success -> {
                         val data = state.data
                         if (data == null) {
@@ -321,18 +338,26 @@ private fun BookDetailBody(
             SectionTitle("评论")
             when (commentsState) {
                 QueryState.Loading -> CommentHint("加载评论…")
-                is QueryState.Error -> Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(text = "评论加载失败", color = Tokens.TextMuted, fontSize = 13.sp)
-                    Text(
-                        text = "重试",
-                        color = Tokens.Primary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.noRippleClickable(onClick = onRetryComments).padding(horizontal = 4.dp),
-                    )
+                is QueryState.Error -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text = "评论加载失败", color = Tokens.TextMuted, fontSize = 13.sp)
+                        Text(
+                            text = "重试",
+                            color = Tokens.Primary,
+                            fontSize = 12.sp,
+                            modifier = Modifier.noRippleClickable(onClick = onRetryComments).padding(horizontal = 4.dp),
+                        )
+                    }
+                    val oldComments = commentsState.data ?: emptyList()
+                    if (oldComments.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            oldComments.forEach { comment -> CommentItem(comment) }
+                        }
+                    }
                 }
                 is QueryState.Success -> {
                     val comments = commentsState.data ?: emptyList()

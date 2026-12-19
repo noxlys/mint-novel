@@ -46,8 +46,7 @@ class StoryStageViewModel(
             cache.observe(listOf("story", "article", articleId)) { storyApi.getStoryArticle(articleId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<StoryArticle?>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<StoryArticle?>>(QueryState.Success(null)).asStateFlow()
         }
 
     private val articleFlow: Flow<StoryArticle?> = articleState.map { (it as? QueryState.Success)?.data }
@@ -64,7 +63,8 @@ class StoryStageViewModel(
             if (bid > 0) {
                 cache.observe(listOf("story", "versions", bid)) { storyApi.getStoryVersions(bid) }
             } else {
-                flowOf(QueryState.Loading)
+                // 没有 bookId 时与 React 一致按 versionId = 1 处理，不能让 versions 永远 Loading
+                flowOf(QueryState.Success(StoryVersions(emptyList(), 1L)))
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
@@ -158,6 +158,9 @@ class StoryStageViewModel(
     val toast: StateFlow<String> = _toast.asStateFlow()
     private var toastJob: Job? = null
 
+    /** 只有页面处于 STARTED 及可见状态时才会上报 record_node。 */
+    private val visible = MutableStateFlow(false)
+
     private var manualNavigation = false
     private var lastRecordedArticle: StoryArticle? = null
     private var lastRecordedPageId: Long? = null
@@ -184,21 +187,29 @@ class StoryStageViewModel(
                 }
         }
         // 记录访问过的节点（供后端保存进度）。
-        // 直接订阅 cache.observe 以获得每次 refetch 的新 revision（即使数据相等，StateFlow 也不会吞掉）；
-        // article 用引用身份比较，等价于 React effect 依赖 article 对象身份。
+        // - 仅在页面可见（STARTED）时上报，避免返回栈里不可见的正文页在目录切换版本后误报；
+        // - article 用结构相等比较（对应 React structuralSharing：内容相同不重复上报）；
+        // - 上报成功后失效 path 查询（对应 React record_node.then(invalidateQueries(['story','path',articleId]))）。
         viewModelScope.launch {
             val articleRevisions: Flow<QueryState<StoryArticle?>> = if (articleId > 0) {
                 cache.observe(listOf("story", "article", articleId)) { storyApi.getStoryArticle(articleId) }
             } else {
                 flowOf(QueryState.Loading)
             }
-            combine(articleRevisions, _engineState, versionInfoFlow) { aState, engine, version ->
+            combine(articleRevisions, _engineState, versionInfoFlow, visible) { aState, engine, version, isVisible ->
                 val article = (aState as? QueryState.Success)?.data
-                Triple(article, engine.currentPageId, if (version.resolved) version.id else null)
-            }.collect { (article, pageId, versionId) ->
-                if (article == null || pageId == null || versionId == null) return@collect
-                val articleChanged = article !== lastRecordedArticle
-                if (articleChanged || pageId != lastRecordedPageId || versionId != lastRecordedVersionId) {
+                RecordSnapshot(
+                    article = article,
+                    pageId = engine.currentPageId,
+                    versionId = if (version.resolved) version.id else null,
+                    visible = isVisible,
+                )
+            }.collect { snapshot ->
+                val article = snapshot.article
+                val pageId = snapshot.pageId
+                val versionId = snapshot.versionId
+                if (!snapshot.visible || article == null || pageId == null || versionId == null) return@collect
+                if (article != lastRecordedArticle || pageId != lastRecordedPageId || versionId != lastRecordedVersionId) {
                     val page = article.pages.firstOrNull { it.id == pageId } ?: return@collect
                     lastRecordedArticle = article
                     lastRecordedPageId = pageId
@@ -211,10 +222,29 @@ class StoryStageViewModel(
                             pageId = pageId,
                             lessonId = page.lessonId,
                         )
+                        cache.invalidate(listOf("story", "path", articleId))
                     }
                 }
             }
         }
+    }
+
+    private data class RecordSnapshot(
+        val article: StoryArticle?,
+        val pageId: Long?,
+        val versionId: Long?,
+        val visible: Boolean,
+    )
+
+    fun setVisible(value: Boolean) {
+        visible.value = value
+    }
+
+    /** 与 record_node 一致：版本列表刷新失败但有旧数据时沿用旧 activeVersionId，否则回退 1。 */
+    private fun currentVersionId(): Long {
+        val state = versionsState.value
+        val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
+        return data?.activeVersionId ?: 1L
     }
 
     private fun launchFireAndForget(block: suspend () -> Unit) {
@@ -244,7 +274,7 @@ class StoryStageViewModel(
         _engineState.value = result.state
         if (result.state.currentPageId != previousPageId) manualNavigation = true
         if (article == null || result.effects.isEmpty()) return
-        val versionId = (versionsState.value as? QueryState.Success)?.data?.activeVersionId ?: 1L
+        val versionId = currentVersionId()
         result.effects.forEach { effect ->
             when (effect) {
                 is StoryEffect.RecordJump -> launchFireAndForget {
@@ -294,7 +324,7 @@ class StoryStageViewModel(
         if (_replayPending.value) return
         val state = _engineState.value
         val startPageId = article.startPageId ?: article.pages.firstOrNull()?.id
-        val versionId = (versionsState.value as? QueryState.Success)?.data?.activeVersionId ?: 1L
+        val versionId = currentVersionId()
         val currentBookId = article.bookId.takeIf { it != 0L } ?: bookIdParam
         graph.mutationScope.launch {
             _replayPending.value = true

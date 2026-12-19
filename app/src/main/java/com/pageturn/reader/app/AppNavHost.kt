@@ -207,9 +207,23 @@ fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
                 onBack = { handleBack(navController, fallback = HomeStory) },
                 onNavigate = { navigate(it) },
                 onGoCatalogue = { bookId ->
-                    navController.navigate(StoryCatalogue(bookId)) {
-                        popUpTo<StoryStage> { inclusive = true }
-                        launchSingleTop = true
+                    // 返回目录时把中间正文页全部出栈（对应 React replace 到目录）
+                    while (navController.currentDestination?.hasRoute<StoryStage>() == true &&
+                        navController.previousBackStackEntry != null
+                    ) {
+                        if (!navController.popBackStack()) break
+                    }
+                    if (navController.currentDestination?.hasRoute<StoryCatalogue>() == true) {
+                        navController.navigate(StoryCatalogue(bookId)) {
+                            popUpTo<StoryCatalogue> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        navController.navigate(StoryCatalogue(bookId)) {
+                            if (navController.currentDestination?.hasRoute<StoryStage>() == true) {
+                                popUpTo<StoryStage> { inclusive = true }
+                            }
+                        }
                     }
                 },
             )

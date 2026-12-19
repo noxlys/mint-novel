@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pageturn.reader.app.AppRoute
@@ -91,6 +92,7 @@ fun HomeStoryScreen(
 
 @Composable
 private fun StoryCard(book: StoryBook, apiBase: String, onClick: () -> Unit) {
+    val guardedClick = dropUnlessResumed { onClick() }
     val coverUrl = remember(book.coverImg, apiBase) {
         if (book.coverImg.isEmpty()) "" else AssetUrls.resolve(book.coverImg, apiBase)
     }
@@ -105,7 +107,7 @@ private fun StoryCard(book: StoryBook, apiBase: String, onClick: () -> Unit) {
             )
             .clip(RoundedCornerShape(Tokens.RadiusLg))
             .background(Tokens.Bg)
-            .noRippleClickable(onClick = onClick)
+            .noRippleClickable(onClick = guardedClick)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

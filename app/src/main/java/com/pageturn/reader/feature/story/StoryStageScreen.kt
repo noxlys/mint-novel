@@ -29,8 +29,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -66,7 +68,11 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pageturn.reader.R
@@ -130,9 +136,37 @@ fun StoryStageScreen(
     // 触发 run-state 查询（与 React 版请求一致）
     runState.hashCode()
 
+    // 仅当页面处于 STARTED（可见且非返回栈隐藏页）时才上报 record_node
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> vm.setVisible(true)
+                Lifecycle.Event.ON_STOP -> vm.setVisible(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        vm.setVisible(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            vm.setVisible(false)
+        }
+    }
+
+    // 防快速双击把同一页压进返回栈两次
+    val pendingNavigation = remember { mutableStateOf<StoryStageNav?>(null) }
+    val guardedNavigate = dropUnlessResumed {
+        val nav = pendingNavigation.value
+        if (nav != null) {
+            pendingNavigation.value = null
+            onNavigate(StoryStage(articleId = nav.articleId, pageId = nav.pageId))
+        }
+    }
     LaunchedEffect(Unit) {
         vm.navigation.collect { nav ->
-            onNavigate(StoryStage(articleId = nav.articleId, pageId = nav.pageId))
+            pendingNavigation.value = nav
+            guardedNavigate()
         }
     }
 
@@ -471,13 +505,14 @@ private fun StagePanel(
 
 @Composable
 private fun StageOptionButton(option: StoryOption, onClick: () -> Unit) {
+    val guardedClick = dropUnlessResumed { onClick() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.62f))
             .border(1.dp, Color(0x730F8F8A), RoundedCornerShape(10.dp))
-            .noRippleClickable(onClick = onClick)
+            .noRippleClickable(onClick = guardedClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(

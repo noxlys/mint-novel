@@ -41,8 +41,7 @@ class StoryCatalogueViewModel(
             cache.observe(listOf("story", "book", bookId)) { storyApi.getStoryBookDetail(bookId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<StoryBookDetail?>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<StoryBookDetail?>>(QueryState.Success(null)).asStateFlow()
         }
 
     val versionsState: StateFlow<QueryState<StoryVersions>> =
@@ -50,8 +49,9 @@ class StoryCatalogueViewModel(
             cache.observe(listOf("story", "versions", bookId)) { storyApi.getStoryVersions(bookId) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
         } else {
-            flowOf<QueryState<StoryVersions>>(QueryState.Loading)
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
+            MutableStateFlow<QueryState<StoryVersions>>(
+                QueryState.Success(StoryVersions(emptyList(), 1L)),
+            ).asStateFlow()
         }
 
     private val rawChapterIndex = MutableStateFlow(0)

@@ -90,7 +90,7 @@ export function useStoryStagePage(
   const effectivePageId = currentPageId ?? initialPageId
   const initializing = Boolean(article && pathQuery.isLoading && effectivePageId == null)
 
-  // 记录访问过的节点（供后端保存进度）
+  // 记录访问过的节点（供后端保存进度）；成功后刷新 path，保证再次进入目录时 resumePageId 是最新进度
   useEffect(() => {
     if (!article || effectivePageId == null) return
     const page = article.pages.find((p) => p.id === effectivePageId)
@@ -101,8 +101,12 @@ export function useStoryStagePage(
       versionId,
       pageId: effectivePageId,
       lessonId: page.lessonId,
-    }).catch(() => undefined)
-  }, [article, effectivePageId, versionId])
+    })
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['story', 'path', articleId] })
+      })
+      .catch(() => undefined)
+  }, [article, effectivePageId, versionId, articleId, queryClient])
 
   const currentPage = article?.pages.find((p) => p.id === effectivePageId) ?? null
   const currentItem = currentPage?.items[stepIndex] ?? null

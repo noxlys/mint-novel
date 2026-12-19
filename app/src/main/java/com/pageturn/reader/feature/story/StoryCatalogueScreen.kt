@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.pageturn.reader.R
@@ -112,6 +113,13 @@ fun StoryCatalogueScreen(
 
     val loading = bookState is QueryState.Loading || versionsState is QueryState.Loading
     val error = bookState is QueryState.Error || versionsState is QueryState.Error
+    // 防快速双击把同一页压进返回栈两次
+    val enterStory = dropUnlessResumed {
+        val current = chapter
+        if (current != null) {
+            onNavigate(StoryStage(articleId = current.chapterId, pageId = resumePageId))
+        }
+    }
 
     Box(
         modifier = modifier
@@ -166,9 +174,7 @@ fun StoryCatalogueScreen(
                     pathError = pathState is QueryState.Error,
                     apiBase = apiBase,
                     onSelectChapter = vm::selectChapter,
-                    onEnter = {
-                        onNavigate(StoryStage(articleId = chapter.chapterId, pageId = resumePageId))
-                    },
+                    onEnter = enterStory,
                 )
             }
         }

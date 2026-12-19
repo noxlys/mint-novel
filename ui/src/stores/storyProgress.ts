@@ -47,27 +47,35 @@ export function clearStoryProgress(articleId: number, versionId: number): void {
 }
 
 /**
- * 按请求先后顺序保护设备进度写入（与 Kotlin StoryProgressWriter 一致）：
- * - begin() 在 record_node 请求开始时取递增 token；
- * - commit() 只有 token 仍是最新才写入，旧响应迟到不会覆盖后续页；
- * - clear() 在重玩成功后让所有在途旧响应失效并清除旧进度。
+ * 按「服务 + 章节 + 版本」共享的进度写入协调状态（与 Kotlin StoryProgressWriter 一致）：
+ * - token 由模块级递增序列生成，跨 writer 实例（关闭再打开章节）也保持先后顺序；
+ * - commit() 只有 token 大于该 scope 已提交的 token 才写入，旧实例迟到响应不会覆盖新进度；
+ * - clear() 在重玩成功后把该 scope 的 token 下界抬到当前序列，使所有在途旧响应失效，
+ *   同时清除旧进度；之后新 begin() 的 token 更大，可正常保存。
  */
-export class StoryProgressWriter {
-  private sequence = 0
+const progressTokenSequence = { value: 0 }
+const lastCommittedTokens = new Map<string, number>()
 
+export class StoryProgressWriter {
   begin(): number {
-    this.sequence += 1
-    return this.sequence
+    progressTokenSequence.value += 1
+    return progressTokenSequence.value
   }
 
   commit(token: number, articleId: number, versionId: number, pageId: number): void {
-    if (this.sequence === token) {
-      saveStoryProgress(articleId, versionId, pageId)
-    }
+    if (!(articleId > 0) || !(versionId > 0) || !(pageId > 0)) return
+    const scope = storageKey(articleId, versionId)
+    const last = lastCommittedTokens.get(scope) ?? 0
+    if (token <= last) return
+    lastCommittedTokens.set(scope, token)
+    saveStoryProgress(articleId, versionId, pageId)
   }
 
   clear(articleId: number, versionId: number): void {
-    this.sequence += 1
+    if (!(articleId > 0) || !(versionId > 0)) return
+    const scope = storageKey(articleId, versionId)
+    const floor = Math.max(lastCommittedTokens.get(scope) ?? 0, progressTokenSequence.value)
+    lastCommittedTokens.set(scope, floor)
     clearStoryProgress(articleId, versionId)
   }
 }

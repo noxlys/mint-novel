@@ -86,11 +86,11 @@ python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-35、build-tools 35.0.0、JDK 17
-./gradlew assembleRelease
-# 产物：app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug
+# Debug 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
 
-发布签名配置位于根目录 `keystore.properties`，密钥库为 `release/mint-novel-release.jks`（alias：`mintnovel`，有效期 10000 天）。`assembleRelease` 会自动使用该签名；证书 SHA-256：`0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。
+Release 签名配置不再提交至仓库，本地可通过未跟踪的根目录 `keystore.properties` 或环境变量传入，GitHub Actions 发布流程通过仓库 Secrets 自动签名并发布至 GitHub Releases。完整 CI/CD 流程、密钥轮换与服务器手动更新方式见 [docs/ci-cd.md](docs/ci-cd.md)。
 
 ## 已去除的内容
 

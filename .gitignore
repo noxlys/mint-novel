@@ -5,6 +5,10 @@ local.properties
 .DS_Store
 server/reader.db
 *.keystore
+*.jks
+keystore.properties
+dist/*.apk
+release-artifacts/
 
 __pycache__/
 *.pyc

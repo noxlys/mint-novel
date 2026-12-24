@@ -1,0 +1,37 @@
+{
+  "books": [
+    {
+      "author": "原创",
+      "bookId": 201,
+      "bookVersionId": 201,
+      "chapterCount": 1,
+      "coverImg": "/static/cover/201.svg",
+      "doubanScore": "9.1",
+      "grade": 500,
+      "gradeShowName": "中阶",
+      "intro": "互动故事",
+      "isReadOver": false,
+      "name": "The Lantern Keeper",
+      "nameCn": "守灯人",
+      "optionTags": [
+        "上新"
+      ],
+      "recommendPercent": 92,
+      "tags": [
+        "悬疑",
+        "奇幻"
+      ],
+      "thumbnailImg": "/static/cover/201.svg",
+      "title": "The Lantern Keeper",
+      "titleCn": "守灯人"
+    }
+  ],
+  "boughtBookIds": [
+    201
+  ],
+  "tags": [
+    "悬疑",
+    "奇幻",
+    "经典"
+  ]
+}

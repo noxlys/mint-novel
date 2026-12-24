@@ -1,0 +1,25 @@
+{
+  "author": "欧·亨利",
+  "bookId": 101,
+  "chapterCount": 2,
+  "chapters": [
+    {
+      "chapterId": 1001,
+      "chapterNum": 1,
+      "chapterTitle": "The Gift of the Magi",
+      "chapterTitleCn": "麦琪的礼物",
+      "isOnline": true
+    },
+    {
+      "chapterId": 1002,
+      "chapterNum": 2,
+      "chapterTitle": "The Gift of the Magi · Part II",
+      "chapterTitleCn": "麦琪的礼物（下）",
+      "isOnline": true
+    }
+  ],
+  "coverImg": "/static/cover/101.svg",
+  "intro": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+  "name": "The Gift of the Magi",
+  "nameCn": "麦琪的礼物"
+}

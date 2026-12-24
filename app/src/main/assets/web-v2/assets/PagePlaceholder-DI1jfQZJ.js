@@ -1,1 +1,0 @@
-import{t as e}from"./NavBar-BxuuZwxt.js";import{w as t}from"./index-DKmyFZdA.js";var n={page:`_page_15345_1`,body:`_body_15345_6`,text:`_text_15345_10`},r=t();function i({title:t,description:i}){return r.jsxs(`div`,{className:n.page,children:[r.jsx(e,{title:t}),r.jsx(`div`,{className:n.body,children:r.jsx(`p`,{className:n.text,children:i})})]})}export{i as t};

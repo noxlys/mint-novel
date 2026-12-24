@@ -1,1 +1,0 @@
-import{t as e}from"./PagePlaceholder-DI1jfQZJ.js";import{w as t}from"./index-DKmyFZdA.js";var n=t();function r(){return n.jsx(e,{title:`设置`,description:`待迁移：阅读设置提交。`})}export{r as default};

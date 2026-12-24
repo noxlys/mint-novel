@@ -1,0 +1,41 @@
+{
+  "readDaysInfos": [
+    {
+      "date": "2026-12-13",
+      "isDaka": false,
+      "readMinutes": 0
+    },
+    {
+      "date": "2026-12-14",
+      "isDaka": false,
+      "readMinutes": 0
+    },
+    {
+      "date": "2026-12-15",
+      "isDaka": false,
+      "readMinutes": 0
+    },
+    {
+      "date": "2026-12-16",
+      "isDaka": false,
+      "readMinutes": 0
+    },
+    {
+      "date": "2026-12-17",
+      "isDaka": true,
+      "readMinutes": 10
+    },
+    {
+      "date": "2026-12-18",
+      "isDaka": true,
+      "readMinutes": 10
+    },
+    {
+      "date": "2026-12-19",
+      "isDaka": true,
+      "readMinutes": 10
+    }
+  ],
+  "weekReadDays": 3,
+  "weekReadMinutes": 30
+}

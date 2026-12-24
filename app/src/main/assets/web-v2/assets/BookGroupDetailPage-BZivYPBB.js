@@ -1,0 +1,1 @@
+import{t as e}from"./PagePlaceholder-DI1jfQZJ.js";import{w as t}from"./index-DKmyFZdA.js";var n=t();function r(){return n.jsx(e,{title:`书单详情`,description:`待迁移：书单内书籍列表。`})}export{r as default};

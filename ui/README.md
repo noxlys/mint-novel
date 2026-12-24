@@ -1,6 +1,6 @@
 # 彗星英语 H5 前端（React + TypeScript + Vite）
 
-React 版 WebView 离线包，按 `docs/react-restore-plan.md` 迁移。源码在 `ui/`，构建输出到 `app/src/main/assets/web-v2/`。原版 H5 保留在 [`assets/web/`](../app/src/main/assets/web/) 供对照，React 构建不会覆盖它，Android 构建也不会将它打入 APK。
+React 版 WebView 离线包，按 `docs/react-restore-plan.md` 迁移。旧版 `app/src/main/assets/web/` 保持不动，新版输出到 `app/src/main/assets/web-v2/`。
 
 ## 开发
 
@@ -28,20 +28,20 @@ npm test            # vitest
 npm run fixtures    # 从本地后端录制接口返回（src/api/__fixtures__/）
 ```
 
-## 外壳入口
+## 外壳切换
 
-`WebShellActivity` 加载 `https://appassets.androidplatform.net/web-v2/index.html`，离线包来自 `assets/web-v2/`：
+外壳通过 `ui` intent 参数选择入口，并持久化到 SharedPreferences。**默认走旧版**，只有显式传 `ui v2` 才启用新版：
 
 ```sh
-# 启动应用
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity
-# 直接打开某个路由
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es start_hash /my-reading
+# 新版（显式开启）
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui v2 --es start_hash /my-reading
+# 切回旧版（默认）
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui legacy --es start_hash /my-reading
 # 指定后端（模拟器访问宿主机）
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es api_base http://10.0.2.2:8787
+adb shell am start -S -n com.pageturn.reader/.ReaderActivity --es ui v2 --es api_base http://10.0.2.2:8787
 ```
 
-只注入 `__READER_API_BASE__` / `__MINT_APP_VERSION__`；`/static/*` 由外壳代理到 `apiBase`，缺失资源返回 404。
+v2 入口：`https://appassets.androidplatform.net/web-v2/index.html`，只注入 `__READER_API_BASE__` / `__MINT_APP_VERSION__`，不带旧版的净化脚本和悬浮返回按钮；`/static/*` 由外壳代理到 `apiBase`。
 
 ## 约定
 

@@ -43,15 +43,6 @@ export default function HomePage() {
         </button>
       </div>
 
-      <div className={styles.quickRow}>
-        <Link to="/search" className={styles.searchEntry}>
-          搜索书籍 / 文章
-        </Link>
-        <Link to="/book-mall" className={styles.mallEntry}>
-          书城
-        </Link>
-      </div>
-
       <div className={styles.sections}>
         {commendQuery.isLoading && <Skeleton rows={4} />}
         {commendQuery.isError && (

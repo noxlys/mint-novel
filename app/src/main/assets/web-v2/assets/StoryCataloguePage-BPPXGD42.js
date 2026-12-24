@@ -1,0 +1,1 @@
+import{t as e}from"./PagePlaceholder-DI1jfQZJ.js";import{w as t}from"./index-DKmyFZdA.js";var n=t();function r(){return n.jsx(e,{title:`互动小说目录`,description:`待迁移：章节列表、版本、路径进度与任务。`})}export{r as default};

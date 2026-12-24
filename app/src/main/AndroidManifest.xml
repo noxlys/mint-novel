@@ -6,7 +6,6 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
-        android:name="com.pageturn.reader.app.ReaderApp"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
@@ -16,30 +15,16 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity
-            android:name=".WebShellActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name="com.pageturn.reader.app.MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:enableOnBackInvokedCallback="true"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
-            android:theme="@style/NativeTheme"
-            android:windowSoftInputMode="adjustResize" />
-        <!-- 桌面入口组件名固定为 .ReaderActivity，不能随实现改名；别名指向原生 MainActivity。 -->
-        <activity-alias
             android:name=".ReaderActivity"
-            android:targetActivity="com.pageturn.reader.app.MainActivity"
-            android:exported="true">
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
         <provider
             android:name=".ApkProvider"
             android:authorities="com.pageturn.reader.apkprovider"

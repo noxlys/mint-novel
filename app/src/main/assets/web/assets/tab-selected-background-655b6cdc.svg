@@ -1,0 +1,24 @@
+<svg preserveAspectRatio="none" width="100%" height="100%" overflow="visible" style="display: block;" viewBox="0 0 187 30.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="选中颜色">
+<rect id="Rectangle 3474404" y="0.25" width="187" height="30" fill="url(#paint0_linear_0_607)"/>
+<path id="Vector 3471" d="M0 0.25H187" stroke="url(#paint1_linear_0_607)" stroke-width="0.5"/>
+<path id="Vector 3472" d="M0 30.25H187" stroke="url(#paint2_linear_0_607)" stroke-width="0.5"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_607" x1="0" y1="15.25" x2="187" y2="15.25" gradientUnits="userSpaceOnUse">
+<stop stop-color="#80D9D5" stop-opacity="0"/>
+<stop offset="0.501921" stop-color="#80D9D5" stop-opacity="0.3"/>
+<stop offset="1" stop-color="#80D9D5" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_607" x1="0" y1="0.75" x2="187" y2="0.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#A9E9DB" stop-opacity="0"/>
+<stop offset="0.5" stop-color="#A9E9DB" stop-opacity="0.6"/>
+<stop offset="1" stop-color="#A9E9DB" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint2_linear_0_607" x1="0" y1="30.75" x2="187" y2="30.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#A9E9DB" stop-opacity="0"/>
+<stop offset="0.5" stop-color="#A9E9DB" stop-opacity="0.6"/>
+<stop offset="1" stop-color="#A9E9DB" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

@@ -32,6 +32,7 @@ mint-novel/
 │       │   └── app/             MainActivity、路由、导航、主题
 │       ├── java/.../WebShellActivity.java  WebView 外壳（兜底入口）
 │       ├── res/               图标、主题、字符串
+│       ├── assets/web/        原版 H5 快照，仅供源码对照
 │       └── assets/web-v2/     内置 H5 离线包（ui/ 构建产物）
 ├── ui/                        React H5 源码（规格与兜底；含 golden 测试）
 ├── server/                    自建后端（Node.js + SQLite）
@@ -43,6 +44,12 @@ mint-novel/
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
+
+## 原版 H5 存档
+
+[原版 H5](app/src/main/assets/web/) 保留在原路径，入口文件是 [moon-reading.html](app/src/main/assets/web/moon-reading.html)。配套的旧 WebView 加载逻辑可在 [原版 ReaderActivity.java](https://github.com/noxlys/mint-novel/blob/4cf13d59153e21c94d57c869678ccd6240360229/app/src/main/java/com/pageturn/reader/ReaderActivity.java) 中查看。
+
+Android 构建会排除这个存档。桌面启动仍进入 Kotlin 原生页面，WebShellActivity 加载 React 版。运行 `npm run build` 只更新 `web-v2/`。
 
 ## 快速开始
 
@@ -138,3 +145,4 @@ export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-36、build-
 
 - 本项目**原创代码**（Android 容器、Node.js 后端、示例数据、脚本与文档）采用 [MIT License](LICENSE)。
 - `app/src/main/assets/web-v2/` 是 `ui/` 的构建产物，与原创代码同样采用 [MIT License](LICENSE)。
+- `app/src/main/assets/web/` 中的 H5 页面代码、字体与图片素材来自对原应用快照的整理，版权归原权利人所有，**不在 MIT 许可范围内**，仅用于个人学习研究，请勿商用或公开再分发。如需公开商用发布，请替换为自有 H5 实现与素材（clean-room）。

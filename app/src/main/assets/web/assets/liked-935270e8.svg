@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="12" height="11" viewBox="0 0 12 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Like icons">
+<g id="Rectangle 3473118">
+<mask id="path-1-inside-1_0_15" fill="white">
+<path d="M0 3H1V11H0V3Z"/>
+</mask>
+<path d="M0 3V2H-1V3H0ZM1 3H2V2H1V3ZM1 11V12H2V11H1ZM0 11H-1V12H0V11ZM0 3V4H1V3V2H0V3ZM1 3H0V11H1H2V3H1ZM1 11V10H0V11V12H1V11ZM0 11H1V3H0H-1V11H0Z" fill="#00B4AA" mask="url(#path-1-inside-1_0_15)"/>
+</g>
+<path id="Rectangle 3473119" d="M4.625 0.5V3.5H10.3926C10.8524 3.50005 11.1799 3.94584 11.043 4.38477L9.28223 10.0215C9.19328 10.3061 8.92908 10.5 8.63086 10.5H2.5V3.10059L3.58398 0.5H4.625Z" stroke="#00B4AA"/>
+</g>
+</svg>

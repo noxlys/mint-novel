@@ -1,0 +1,1 @@
+function i(n){switch(n){case 2:return"中阶";case 3:return"高阶"}return"初阶"}function r(n){switch(n){case 2:return"推荐词汇量>3500";case 3:return"推荐词汇量>6000"}return"推荐词汇量<3000"}function t(n){return n?n.includes("出国")?"高阶":n.includes("四级")||n.includes("六级")?"中阶":"初阶":"初阶"}export{r as a,t as u,i as v};

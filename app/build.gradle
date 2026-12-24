@@ -55,6 +55,11 @@ android {
         buildConfig true
     }
 
+    androidResources {
+        // 原版 H5 仅在仓库中保留，APK 只内置 React 的 web-v2。
+        ignoreAssetsPatterns.add('<dir>web')
+    }
+
     sourceSets {
         test {
             resources.srcDir '../ui/src/api/__fixtures__'

@@ -1,6 +1,6 @@
 # 彗星英语 H5 前端（React + TypeScript + Vite）
 
-React 版 WebView 离线包，按 `docs/react-restore-plan.md` 迁移。源码在 `ui/`，构建输出到 `app/src/main/assets/web-v2/`（旧版 `assets/web/` 已移除）。
+React 版 WebView 离线包，按 `docs/react-restore-plan.md` 迁移。源码在 `ui/`，构建输出到 `app/src/main/assets/web-v2/`。原版 H5 保留在 [`assets/web/`](../app/src/main/assets/web/) 供对照，React 构建不会覆盖它，Android 构建也不会将它打入 APK。
 
 ## 开发
 
@@ -30,7 +30,7 @@ npm run fixtures    # 从本地后端录制接口返回（src/api/__fixtures__/�
 
 ## 外壳入口
 
-`ReaderActivity` 加载 `https://appassets.androidplatform.net/web-v2/index.html`，离线包来自 `assets/web-v2/`：
+`WebShellActivity` 加载 `https://appassets.androidplatform.net/web-v2/index.html`，离线包来自 `assets/web-v2/`：
 
 ```sh
 # 启动应用

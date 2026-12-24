@@ -1,0 +1,1 @@
+import{r as t,j as n}from"./index-cc969bf9.js";const r=t.createContext(null);function a({value:e,children:o}){return n.jsx(r.Provider,{value:e,children:o})}function i(){return t.useContext(r)}export{a as V,i as u};

@@ -1,0 +1,1 @@
+import{j as t,c as n}from"./index-cc969bf9.js";const l="_switchButton_1j1hs_1",a="_ball_1j1hs_12",e="_isActive_1j1hs_25",s={switchButton:l,ball:a,isActive:e},_=c=>{const{isActive:i,onClick:o}=c;return t.jsx("button",{onClick:o,className:n(s.switchButton,{[s.isActive]:i}),children:t.jsx("p",{className:s.ball})})};export{_ as S};

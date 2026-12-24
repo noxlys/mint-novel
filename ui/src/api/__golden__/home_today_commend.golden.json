@@ -1,0 +1,66 @@
+{
+  "curMintDailyLevel": "L3",
+  "currentTime": "2026-12-18 20:53:10",
+  "mintDailyLevels": [
+    {
+      "displayName": "0-0.5k",
+      "order": 1,
+      "readLevel": "L1"
+    },
+    {
+      "displayName": "0.5-1k",
+      "order": 2,
+      "readLevel": "L2"
+    },
+    {
+      "displayName": "1-2k",
+      "order": 3,
+      "readLevel": "L3"
+    },
+    {
+      "displayName": "2-3.5k",
+      "order": 4,
+      "readLevel": "L4"
+    },
+    {
+      "displayName": "3.5-4.5k",
+      "order": 5,
+      "readLevel": "L5"
+    },
+    {
+      "displayName": "4.5-6k",
+      "order": 6,
+      "readLevel": "L6"
+    },
+    {
+      "displayName": "6k+",
+      "order": 7,
+      "readLevel": "L7"
+    }
+  ],
+  "readLevelAssessment": "L3",
+  "todayArticle": [
+    {
+      "articleId": 1005,
+      "author": "伊索",
+      "bookId": 103,
+      "bookVersionId": 103,
+      "commentCount": 0,
+      "coverImg": "/h5/static/cover/103.svg",
+      "grade": 400,
+      "gradeShowName": "中阶",
+      "isReadDone": false,
+      "onlineTime": "2026-12-17 00:00:00",
+      "readCount": 0,
+      "tags": [
+        "寓言",
+        "哲理",
+        "入门"
+      ],
+      "thumbnail": "/h5/static/cover/103.svg",
+      "title": "The Fox and the Crow",
+      "titleCn": "狐狸和乌鸦",
+      "wordsCount": 51
+    }
+  ]
+}

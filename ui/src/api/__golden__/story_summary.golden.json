@@ -1,0 +1,21 @@
+{
+  "cultureCardIds": [],
+  "lineCount": 6,
+  "queryWordList": [
+    {
+      "exams": [
+        "中考"
+      ],
+      "means": [
+        {
+          "mean": "暴风雨",
+          "type": "n."
+        }
+      ],
+      "phonetic": "/stɔːrm/",
+      "word": "storm"
+    }
+  ],
+  "starWordCount": 1,
+  "wordCount": 42
+}

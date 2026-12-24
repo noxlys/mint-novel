@@ -6,7 +6,7 @@
 
 | 配置文件 | 触发时机 | 核心动作与安全特性 |
 | --- | --- | --- |
-| [.github/workflows/ci.yml](../.github/workflows/ci.yml) | PR / Push 到 `main`、手动触发 | 路径变更检测 → PR 依赖漏洞审查（`dependency-review-action`）→ `ui-check`（oxlint / tsc / vitest / vite build）→ `server-check`（语法 / 冒烟测试 / Python 编译）→ `android-build`（Gradle Wrapper 校验 + `assembleDebug` + `lintDebug` + SARIF 上传至 GitHub Code Scanning）→ `ci-gate` 汇总门禁 |
+| [.github/workflows/ci.yml](../.github/workflows/ci.yml) | PR / Push 到 `main`、手动触发 | 路径变更检测 → PR 依赖漏洞审查（`dependency-review-action`）→ `ui-check`（oxlint / tsc / vitest / vite build）→ `server-check`（语法 / 冒烟测试 / Python 编译）→ `android-build`（Gradle Wrapper 校验 + `assembleDebug` + `testDebugUnitTest` + `lintDebug` + SARIF 上传至 GitHub Code Scanning）→ `ci-gate` 汇总门禁 |
 | [.github/workflows/release-android.yml](../.github/workflows/release-android.yml) | 推送 Tag `vX.Y.Z`（或 `vX.Y.Z-*`）、手动触发 | 仓库归属校验（防 fork 误触发）→ 禁用缓存防投毒（`package-manager-cache: false` + `cache-disabled: true`）→ Wrapper 校验 → UI/Server 检验与构建 → Secrets 解码 JKS → `lintDebug` + 签名 `assembleRelease` → `apksigner` 验签 → **SLSA 构建溯源证明**（`attest-build-provenance`）→ 生成 `apk.json` / `SHA256SUMS.txt` 并发布 GitHub Release |
 | [.github/workflows/security.yml](../.github/workflows/security.yml) | PR / Push 到 `main`、每周定时、手动触发 | `actionlint`（含 `shellcheck`）工作流语法审计 + `zizmor`（`pedantic` 模式）安全审计 + `gitleaks`（含自定义 keystore 密码规则）防泄密扫描 + `gradle/actions/dependency-submission` 上报 Gradle 依赖图 |
 | [.github/dependabot.yml](../.github/dependabot.yml) | 每周定时 | 自动检查 `github-actions`（支持 SHA 锁定升级）、`/ui`（npm）与 `/`（Gradle），均配置 **7 天供应链冷却期（`cooldown: 7d`）** |
@@ -32,8 +32,8 @@
 
 | 工具 | 目录路径 | 环境变量 / PATH | 说明 |
 | --- | --- | --- | --- |
-| **Android SDK** | `D:\APP\Android\Sdk` | `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`platform-tools`、`cmdline-tools\latest\bin` | 已安装 `platforms;android-35` 与 `build-tools;35.0.0`，并在仓库根目录生成未跟踪的 `local.properties` |
-| **JDK 17 (Temurin)** | `D:\APP\jdk-17.0.21.1` | `JAVA17_HOME` | 专供 Gradle 8.14 / AGP 8.9.2 使用，**不覆盖**现有 `D:\APP\java`（Java 25） |
+| **Android SDK** | `D:\APP\Android\Sdk` | `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`platform-tools`、`cmdline-tools\latest\bin` | 当前构建需要 `platforms;android-36` 和 `build-tools;36.0.0`，SDK 路径也可在未跟踪的 `local.properties` 中指定 |
+| **JDK 17 (Temurin)** | `D:\APP\jdk-17.0.21.1` | `JAVA17_HOME` | 专供 Gradle 9.4.1 / AGP 9.2.1 使用，**不覆盖**现有 `D:\APP\java`（Java 25） |
 | **actionlint** | `D:\APP\actionlint-1.7.12` | 已加入用户 `Path` | 本地校验 `.github/workflows/*.yml` 语法与表达式 |
 | **shellcheck** | `D:\APP\shellcheck-0.12.0` | 已加入用户 `Path` | 由 `actionlint` 自动调用，校验工作流内嵌 Bash 脚本 |
 | **zizmor** | `D:\APP\zizmor-1.33.1` | 已加入用户 `Path` | 本地执行 GitHub Actions 安全静态审计 |
@@ -50,7 +50,7 @@ cd server; npm run check; npm test; python -m py_compile import_corpus.py import
 
 # 3. Android Debug 构建与 Lint（使用 JDK 17，不影响全局 Java 25）
 $env:JAVA_HOME = $env:JAVA17_HOME
-& 'C:\wangan\gongju\Git\bin\bash.exe' -lc './gradlew assembleDebug lintDebug --no-daemon'
+& 'C:\wangan\gongju\Git\bin\bash.exe' -lc './gradlew assembleDebug testDebugUnitTest lintDebug --no-daemon'
 
 # 4. CI/CD 工作流与防泄密本地审计
 actionlint -color

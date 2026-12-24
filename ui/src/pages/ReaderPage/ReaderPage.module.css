@@ -7,9 +7,12 @@
 
 .dark {
   --color-bg: #16181c;
+  --color-bg-subtle: #242930;
+  --color-bg-mint: #143432;
+  --color-primary-soft: #143432;
   --color-text: #e6e8eb;
   --color-text-secondary: #9aa1ab;
-  --color-text-muted: #6f7782;
+  --color-text-muted: #929ca8;
   --color-border: #2a2e35;
   --color-border-strong: #3a3f48;
   background: var(--color-bg);
@@ -502,7 +505,13 @@
   font-family: inherit;
   font-size: 14px;
   line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
   resize: vertical;
+}
+
+.textarea::placeholder {
+  color: var(--color-text-muted);
 }
 
 .tocBook {

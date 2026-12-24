@@ -26,9 +26,9 @@ mint-novel/
 ├── app/                       Android 工程（Kotlin + Compose 原生 + WebView 兜底）
 │   └── src/main/
 │       ├── java/com/pageturn/reader/
-│       │   ├── reader/feature/  原生页面（首页、书架、阅读器、互动小说等 17 个路由）
-│       │   ├── reader/data/     接口与 mapper
-│       │   ├── reader/core/     网络、缓存、设置、更新
+│       │   ├── feature/  原生页面（首页、书架、阅读器、互动小说等 17 个路由）
+│       │   ├── data/     接口与 mapper
+│       │   ├── core/     网络、缓存、设置、更新
 │       │   └── app/             MainActivity、路由、导航、主题
 │       ├── java/.../WebShellActivity.java  WebView 外壳（兜底入口）
 │       ├── res/               图标、主题、字符串
@@ -40,7 +40,7 @@ mint-novel/
 │   ├── import_corpus.py       全库语料 ZIP → SQLite 导入脚本
 │   ├── seed.js                示例书籍 / 文章 / 互动小说《守灯人》
 │   └── README.md              接口清单
-├── dist/彗星英语-0.0.1.apk     已构建 APK
+├── dist/彗星英语-0.0.1.apk     历史 H5 安装包
 ├── docs/                      模拟器截图
 └── LICENSE
 ```
@@ -49,7 +49,7 @@ mint-novel/
 
 [原版 H5](app/src/main/assets/web/) 保留在原路径，入口文件是 [moon-reading.html](app/src/main/assets/web/moon-reading.html)。配套的旧 WebView 加载逻辑可在 [原版 ReaderActivity.java](https://github.com/noxlys/mint-novel/blob/4cf13d59153e21c94d57c869678ccd6240360229/app/src/main/java/com/pageturn/reader/ReaderActivity.java) 中查看。
 
-Android 构建会排除这个存档。桌面启动仍进入 Kotlin 原生页面，WebShellActivity 加载 React 版。运行 `npm run build` 只更新 `web-v2/`。
+Android 构建会排除这个存档。桌面启动仍进入 Kotlin 原生页面，WebShellActivity 加载 React 版。在 `ui/` 运行 `npm run build` 只更新 `web-v2/`。
 
 ## 快速开始
 
@@ -80,55 +80,49 @@ python3 import_dict.py --db ./reader.db --ecdict /path/to/ecdict.csv
 
 当前线上后端：`http://193.112.22.24:8787`（systemd 服务 `mint-novel`，数据目录 `/opt/mint-novel`）。
 
-### 2. 安装并运行 APK
+### 2. 安装并运行 Kotlin 客户端
 
-- **手机直接下载**：浏览器打开 `http://193.112.22.24:8787/apk` 下载最新 APK（当前 0.0.1，正式签名版）。
-- **应用内更新**：启动 App 时会自动检查 `http://193.112.22.24:8787/api/app/version`，有新版本会弹窗提示，一键下载并调起安装器（首次需要允许“安装未知应用”）。
-- **默认后端**：APK 默认连接已部署的 `http://193.112.22.24:8787`，直接安装启动即可（入口为 `MainActivity`）：
-
-  ```sh
-  adb install -r dist/彗星英语-0.0.1.apk
-  adb shell am start -n com.pageturn.reader/.app.MainActivity
-  ```
-
-- **临时指定其他后端**（仅 debug 包有效，会持久化记住）：
-
-  ```sh
-  # 仅 debug 包接受外部传入的 api_base（release 包忽略并使用默认线上后端）
-  adb shell am start -n com.pageturn.reader/.app.MainActivity --es api_base http://192.168.1.100:8787
-  ```
-
-- **打开网页版对照 / 兜底**：
-
-  ```sh
-  adb shell am start -n com.pageturn.reader/.WebShellActivity --es ui web --es api_base http://192.168.1.100:8787
-  ```
-  网页版页面按旧方式访问；原生页面统一由 `MainActivity` 承载。
-
-### 3. 自行构建 APK
+使用当前源码构建的 Debug 包体验 Kotlin 界面。`dist/彗星英语-0.0.1.apk` 保留旧版 H5 界面。合并源码不会自动更新 GitHub Release 或服务器的 `/apk`。
 
 ```sh
-export ANDROID_HOME=/path/to/android-sdk   # 需要 platform android-36、build-tools 36.x、JDK 17
-./gradlew assembleDebug                    # 调试包（默认入口 MainActivity）
-./gradlew testDebugUnitTest                # 单元测试 + golden 契约测试
-./gradlew assembleRelease                  # 开启 R8 的正式包
-# 产物：app/build/outputs/apk/release/app-release.apk
+# 在仓库根目录运行，需要 JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.pageturn.reader/.app.MainActivity
 ```
 
-与 React 侧的 mapper 契约测试：修改 `ui/src/api/*.ts` 后，在 `ui/` 下执行 `npm run golden` 重新生成 `ui/src/api/__golden__/*.golden.json`，再跑 `./gradlew testDebugUnitTest` 校验 Kotlin 端输出一致。
+APK 默认使用已部署的后端。Debug 包可以通过 `api_base` 指定测试服务并记住地址，Release 包忽略该参数。将以下示例地址换成本机后端的地址。
 
-发布签名配置位于根目录 `keystore.properties`，密钥库为 `release/mint-novel-release.jks`（alias：`mintnovel`，有效期 10000 天）。`assembleRelease` 会自动使用该签名；证书 SHA-256：`0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。
+```sh
+# 原生页面
+adb shell am start -n com.pageturn.reader/.app.MainActivity --es api_base http://192.168.1.100:8787
+# React 网页对照
+adb shell am start -n com.pageturn.reader/.WebShellActivity --es ui web --es api_base http://192.168.1.100:8787
+```
+
+### 3. 构建与验证
+
+```sh
+(cd ui && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
+./gradlew assembleDebug testDebugUnitTest lintDebug
+# 配置签名后构建启用 R8 的发布包
+./gradlew assembleRelease -PrequireReleaseSigning=true
+# 产物 app/build/outputs/apk/release/app-release.apk
+```
+
+修改 `ui/src/api/*.ts` 的数据映射后，在 `ui/` 下运行 `npm run golden` 重新生成契约样本，再运行 `./gradlew testDebugUnitTest` 校验 Kotlin 端输出。Gradle 命令均在仓库根目录运行。
+
+发布签名配置保存在未跟踪的 `keystore.properties` 或环境变量中。GitHub Actions 发布流程使用仓库 Secrets。完整 CI/CD 流程、密钥轮换与服务器手动更新方式见 [docs/ci-cd.md](docs/ci-cd.md)。
 
 ## 发版清单
 
-发版前逐项确认（对应验收报告 A1–A3）：
-
-1. **版本号**：`app/build.gradle` 的 `versionCode` 每次发布必须递增（当前 `2`，`versionName 0.1.0`）；老用户靠 `versionCode` 判断是否有更新。
-2. **启动入口组件名不能变**：桌面 `LAUNCHER` 固定在 `.ReaderActivity`（`activity-alias` → `MainActivity`）；`WebShellActivity` 只作为网页兜底/调试入口。不要改别名或把 `LAUNCHER` 移走。
-3. **签名**：使用 `keystore.properties` 指定的 `release/mint-novel-release.jks`；证书 SHA-256 应为 `0a5170670c69817315061ca019be232571ea222458a94d314a6376c8f1a70057`。客户端安装更新前会校验下载包签名与当前安装一致。
-4. **后端 `apk.json`**：`versionCode` 与包内一致、`sha256` 填 `shasum -a 256 app-release.apk` 的结果（客户端会校验 sha256、文件大小、包名与 versionCode；sha256 不匹配会拒绝安装）；`apkUrl` 只允许与 `apiBase` 同 host。
-5. **后端地址**：release 包忽略外部传入的 `--es api_base`，始终使用默认 `http://193.112.22.24:8787`；本地联调请用 debug 包。
-6. **验证**：`./gradlew lintDebug testDebugUnitTest`、`cd ui && npm test`、`./gradlew assembleRelease` 全部通过，包体 ≤ 5 MB。
+1. **版本号**　默认构建沿用 `1.0.12`（`versionCode 10012`）。可通过 Gradle 参数 `-PversionName` 和 `-PversionCode` 或环境变量 `APP_VERSION_NAME` 和 `APP_VERSION_CODE` 覆盖。发布时确认新版本码高于已分发版本。
+2. **启动入口**　保留 `.ReaderActivity` 桌面别名并指向 `MainActivity`。通过 `WebShellActivity` 打开 React 对照页。
+3. **签名**　使用受控的签名材料，发布前核对证书与存量安装的升级兼容性。不要提交密钥或密码。
+4. **后端 `apk.json`**　`versionCode` 与包内一致、`sha256` 填 `shasum -a 256 app-release.apk` 的结果（客户端会校验 sha256、文件大小、包名与 versionCode；sha256 不匹配会拒绝安装）；`apkUrl` 只允许与 `apiBase` 同 host。
+5. **后端地址**　Release 包忽略外部传入的 `--es api_base`，始终使用默认 `http://193.112.22.24:8787`；本地联调请用 debug 包。
+6. **验证**　`./gradlew lintDebug testDebugUnitTest`、`cd ui && npm test`、`./gradlew assembleRelease -PrequireReleaseSigning=true` 全部通过，包体 ≤ 5 MB。
 
 ## 已去除的内容
 

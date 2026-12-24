@@ -6,6 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "check": "node --check server.js && node --check seed.js",
+    "test": "node smoke-test.mjs",
     "import-corpus": "python3 import_corpus.py"
   }
 }

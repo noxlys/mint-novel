@@ -1,35 +1,300 @@
 name: CI
 
 on:
-  push:
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  android-and-ui:
+  changes:
+    name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      ui: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ui == 'true' }}
+      server: ${{ github.event_name != 'pull_request' || steps.filter.outputs.server == 'true' }}
+      android: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android == 'true' }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: temurin
-          java-version: '17'
+          persist-credentials: false
 
-      - uses: android-actions/setup-android@v3
+      - name: Filter changed paths
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
-          packages: 'platforms;android-36 build-tools;36.0.0'
+          filters: |
+            ui:
+              - 'ui/**'
+              - '.github/workflows/ci.yml'
+            server:
+              - 'server/**'
+              - '.github/workflows/ci.yml'
+            android:
+              - 'app/**'
+              - 'ui/src/api/__fixtures__/**'
+              - 'ui/src/api/__golden__/**'
+              - 'gradle/**'
+              - 'build.gradle'
+              - 'settings.gradle'
+              - 'gradle.properties'
+              - 'gradlew'
+              - 'ui/**'
+              - '.github/workflows/ci.yml'
 
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Android lint & unit tests
-        run: ./gradlew lintDebug testDebugUnitTest
-
-      - uses: actions/setup-node@v4
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '22'
-          cache: npm
+          persist-credentials: false
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  ui-check:
+    name: UI Check (Lint, Typecheck, Test, Build)
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
           cache-dependency-path: ui/package-lock.json
 
-      - name: React tests
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Typecheck (tsc)
+        run: npm run typecheck
+
+      - name: Unit tests (vitest)
+        run: npm test
+
+      - name: Build H5 v2 bundle
+        run: npm run build
+
+      - name: Upload web-v2 assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-v2-assets
+          path: app/src/main/assets/web-v2
+          retention-days: 1
+          if-no-files-found: error
+
+  server-check:
+    name: Server Check (Syntax, Smoke Test, Python)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Check Node.js syntax
+        working-directory: server
+        run: npm run check
+
+      - name: Run server smoke test
+        working-directory: server
+        run: npm test
+
+      - name: Check Python import scripts syntax
+        run: python3 -m py_compile server/import_corpus.py server/import_dict.py
+
+  android-build:
+    name: Android Debug Build & Lint
+    needs: [changes, ui-check]
+    if: |
+      always() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
+      needs.changes.outputs.android == 'true' &&
+      (needs.ui-check.result == 'success' || needs.ui-check.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload Android Lint SARIF report to GitHub Code Scanning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Clear existing web-v2 before overlaying fresh build
+        if: needs.ui-check.result == 'success'
+        run: rm -rf app/src/main/assets/web-v2
+
+      - name: Download fresh web-v2 assets
+        if: needs.ui-check.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-v2-assets
+          path: app/src/main/assets/web-v2
+
+      - name: Setup Node.js for web-v2 fallback
+        if: needs.ui-check.result != 'success' && hashFiles('app/src/main/assets/web-v2/index.html') == ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build web-v2 fallback if missing from repo
+        if: needs.ui-check.result != 'success' && hashFiles('app/src/main/assets/web-v2/index.html') == ''
         working-directory: ui
-        run: npm ci && npm test
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Ensure Android SDK 36 is installed
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -d "$ANDROID_HOME/build-tools/36.0.0" ]]; then
+            sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Assemble Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Run Android unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Run Android Lint (lintDebug)
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Upload Android Lint SARIF to Code Scanning
+        if: >-
+          !cancelled() &&
+          hashFiles('app/build/reports/lint-results-debug.sarif') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: app/build/reports/lint-results-debug.sarif
+          category: android-lint
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comet-english-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.*
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, dependency-review, ui-check, server-check, android-build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify required checks
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          DEP_REVIEW_RESULT: ${{ needs.dependency-review.result }}
+          UI_RESULT: ${{ needs.ui-check.result }}
+          SERVER_RESULT: ${{ needs.server-check.result }}
+          ANDROID_RESULT: ${{ needs.android-build.result }}
+        run: |
+          {
+            echo "## CI Summary"
+            echo ""
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "| Detect Changes | \`${CHANGES_RESULT}\` |"
+            echo "| Dependency Review | \`${DEP_REVIEW_RESULT}\` |"
+            echo "| UI Check | \`${UI_RESULT}\` |"
+            echo "| Server Check | \`${SERVER_RESULT}\` |"
+            echo "| Android Debug Build & Lint | \`${ANDROID_RESULT}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::Detect Changes job did not succeed ($CHANGES_RESULT)"
+            exit 1
+          fi
+
+          for status in "$DEP_REVIEW_RESULT" "$UI_RESULT" "$SERVER_RESULT" "$ANDROID_RESULT"; do
+            if [ "$status" != "success" ] && [ "$status" != "skipped" ]; then
+              echo "::error::One or more CI jobs failed or were cancelled"
+              exit 1
+            fi
+          done

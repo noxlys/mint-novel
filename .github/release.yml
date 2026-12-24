@@ -1,0 +1,28 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot
+  categories:
+    - title: Android Container
+      labels:
+        - android
+    - title: Frontend UI (H5 v2)
+      labels:
+        - ui
+        - frontend
+    - title: Backend Server
+      labels:
+        - server
+        - backend
+    - title: Security & CI/CD
+      labels:
+        - security
+        - ci
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Other Changes
+      labels:
+        - '*'

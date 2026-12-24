@@ -113,6 +113,9 @@ import kotlin.math.roundToLong
 
 private data class ReaderPalette(
     val bg: Color,
+    val card: Color,
+    val mintCard: Color,
+    val selectedOption: Color,
     val text: Color,
     val secondary: Color,
     val muted: Color,
@@ -123,15 +126,21 @@ private data class ReaderPalette(
 private fun paletteFor(dark: Boolean): ReaderPalette = if (dark) {
     ReaderPalette(
         bg = Color(0xFF16181C),
+        card = Color(0xFF242930),
+        mintCard = Color(0xFF143432),
+        selectedOption = Color(0xFF143432),
         text = Color(0xFFE6E8EB),
         secondary = Color(0xFF9AA1AB),
-        muted = Color(0xFF6F7782),
+        muted = Color(0xFF929CA8),
         border = Color(0xFF2A2E35),
         borderStrong = Color(0xFF3A3F48),
     )
 } else {
     ReaderPalette(
         bg = Tokens.Bg,
+        card = Tokens.BgSubtle,
+        mintCard = Tokens.BgMint,
+        selectedOption = Tokens.PrimarySoft,
         text = Tokens.Text,
         secondary = Tokens.TextSecondary,
         muted = Tokens.TextMuted,
@@ -918,7 +927,7 @@ private fun EndSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Tokens.RadiusLg))
-                        .background(Tokens.BgMint)
+                        .background(palette.mintCard)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -1072,7 +1081,7 @@ private fun ContextBox(label: String, english: String, chinese: String?, palette
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Tokens.RadiusMd))
-            .background(Tokens.BgSubtle)
+            .background(palette.card)
             .padding(12.dp),
     ) {
         Text(text = label, color = palette.muted, fontSize = 11.sp)
@@ -1150,7 +1159,7 @@ private fun WordSheetContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Tokens.RadiusMd))
-                            .background(Tokens.BgMint)
+                            .background(palette.mintCard)
                             .padding(12.dp),
                     ) {
                         Text(
@@ -1397,7 +1406,7 @@ private fun NoteRow(note: NoteItem, palette: ReaderPalette, onDelete: (Long) -> 
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Tokens.RadiusMd))
-            .background(Tokens.BgSubtle)
+            .background(palette.card)
             .padding(12.dp),
     ) {
         Text(
@@ -1571,7 +1580,7 @@ private fun QuestionBlock(
                     when {
                         option.isRight -> {
                             borderColor = Tokens.Primary
-                            bgColor = Tokens.PrimarySoft
+                            bgColor = palette.selectedOption
                             textColor = Tokens.Primary
                         }
                         chosen -> {
@@ -1587,7 +1596,7 @@ private fun QuestionBlock(
                     }
                 } else if (chosen) {
                     borderColor = Tokens.Primary
-                    bgColor = Tokens.PrimarySoft
+                    bgColor = palette.selectedOption
                     textColor = palette.text
                 } else {
                     borderColor = palette.borderStrong

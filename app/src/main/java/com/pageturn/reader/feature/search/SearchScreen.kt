@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +35,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -95,11 +103,18 @@ fun SearchScreen(
     val matchedBooks = results.first
     val matchedArticles = results.second
 
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     fun submit() {
         vm.setKeyword(input.trim())
+        focusManager.clearFocus()
+        keyboard?.hide()
     }
 
-    Column(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
+    Column(
+        modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)
+            .navigationBarsPadding().imePadding(),
+    ) {
         NavBar(title = "搜索", onBack = onBack)
         Row(
             modifier = Modifier.fillMaxWidth().background(Tokens.Bg).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -116,7 +131,7 @@ fun SearchScreen(
                 keyboardActions = KeyboardActions(onSearch = { submit() }),
                 modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
                 decorationBox = { innerTextField ->
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(38.dp)
@@ -126,13 +141,28 @@ fun SearchScreen(
                                 if (focused) Tokens.Primary else Tokens.BorderStrong,
                                 RoundedCornerShape(19.dp),
                             )
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.CenterStart,
+                            .padding(start = 14.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (input.isEmpty()) {
-                            Text(text = "搜索书名、文章或作者", color = Tokens.TextMuted, fontSize = 14.sp)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (input.isEmpty()) {
+                                Text(text = "搜索书名、文章或作者", color = Tokens.TextMuted, fontSize = 14.sp)
+                            }
+                            innerTextField()
                         }
-                        innerTextField()
+                        if (focused && input.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier.size(32.dp).clip(CircleShape)
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "清空搜索"
+                                    }
+                                    .noRippleClickable { input = "" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("×", color = Tokens.TextSecondary, fontSize = 18.sp)
+                            }
+                        }
                     }
                 },
             )

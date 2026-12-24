@@ -1,6 +1,9 @@
 package com.pageturn.reader.app
 
 import android.content.Context
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,7 +99,13 @@ fun ReaderRoot(startHash: String?, deepLinkToken: Int = 0) {
         }
     }
 
-    NavHost(navController = navController, startDestination = Recommend) {
+    // 默认返回动画持续 700ms，已经露出的底栏仍会被退出中的页面拦截触摸。
+    NavHost(
+        navController = navController,
+        startDestination = Recommend,
+        popEnterTransition = { fadeIn(tween(150)) },
+        popExitTransition = { fadeOut(tween(150)) },
+    ) {
         composable<Recommend> {
             TabScaffold(MainTab.Home, onTabClick = { handleTabClick(it, navController) }) {
                 HomeScreen(

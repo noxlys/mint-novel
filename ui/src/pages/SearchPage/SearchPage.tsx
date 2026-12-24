@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import BookCover from '../../components/BookCover/BookCover'
 import Empty from '../../components/Empty/Empty'
@@ -12,10 +12,12 @@ export default function SearchPage() {
   const navigate = useNavigate()
   const { keyword, setKeyword, booksQuery, articlesQuery, results } = useSearchPage()
   const [input, setInput] = useState(keyword)
+  const searchInput = useRef<HTMLInputElement>(null)
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setKeyword(input)
+    searchInput.current?.blur()
   }
 
   const loading = booksQuery.isLoading || articlesQuery.isLoading
@@ -30,6 +32,7 @@ export default function SearchPage() {
       <form className={styles.searchBar} onSubmit={handleSubmit}>
         <input
           className={styles.input}
+          ref={searchInput}
           type="search"
           placeholder="搜索书名、文章或作者"
           value={input}

@@ -29,12 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pageturn.reader.R
 import com.pageturn.reader.app.LocalAppGraph
 import com.pageturn.reader.core.query.QueryState
 import com.pageturn.reader.designsystem.SystemBarAppearance
@@ -150,7 +152,7 @@ fun SettingScreen(
                         )
                     }
                     SettingRowItem(label = "应用名称", desc = null, showDivider = false) {
-                        Text(text = "纸页阅读", color = Tokens.TextMuted, fontSize = 12.sp)
+                        Text(text = stringResource(R.string.app_name), color = Tokens.TextMuted, fontSize = 12.sp)
                     }
                 }
             }

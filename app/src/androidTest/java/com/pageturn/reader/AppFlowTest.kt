@@ -2,15 +2,20 @@ package com.pageturn.reader
 
 import android.content.Intent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,6 +69,48 @@ class AppFlowTest {
         composeRule.waitUntil(timeout) {
             composeRule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun settingsShowsApplicationLabel() {
+        launch("/setting")
+        waitForText("应用名称")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.onNodeWithText(context.getString(R.string.app_name)).assertExists()
+    }
+
+    @Test
+    fun searchReleasesFocusAndAllowsClearingAndResubmission() {
+        launch("/search")
+        waitForText("输入书名、文章名或作者开始搜索")
+        val input = composeRule.onNode(hasSetTextAction())
+        input.performClick().performTextInput("fox")
+        input.performImeAction()
+        waitForText("狐狸和乌鸦")
+        input.assertIsNotFocused()
+        input.performClick()
+        composeRule.onNodeWithContentDescription("清空搜索").performClick()
+        input.performTextInput("hare")
+        composeRule.onNode(hasText("搜索") and hasClickAction()).performClick()
+        waitForText("龟兔赛跑")
+        input.assertIsNotFocused()
+    }
+
+    @Test
+    fun firstShelfTapAfterDetailBackReachesTab() {
+        launch("/book-detail?bookId=101")
+        waitForText("加入书架")
+        composeRule.waitForIdle()
+        // 用真实触摸命中测试检查退出中的详情页是否仍挡住底栏。
+        composeRule.mainClock.autoAdvance = false
+        try {
+            pressBack()
+            composeRule.mainClock.advanceTimeBy(350)
+            composeRule.onNodeWithText("书架").performTouchInput { click() }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        waitForText("喜欢的书籍、收藏的文章都会放在书架这里哦，查阅更方便")
     }
 
     @Test

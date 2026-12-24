@@ -461,9 +461,7 @@ private fun StagePanel(
                 .clip(RoundedCornerShape(4.dp))
                 .background(
                     Brush.verticalGradient(
-                        0f to Color(0xE6DCEEF3),
-                        0.65f to Color(0xD1CEE5EC),
-                        1f to Color(0x8C0A1C26),
+                        colors = listOf(Color(0xF0DCEEF3), Color(0xEBC8E0E8)),
                     ),
                 )
                 .padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 26.dp),
@@ -605,7 +603,7 @@ private fun buildStoryParagraphSegments(
         if (sentence.words.isNotEmpty()) {
             for (word in sentence.words) {
                 if (word.type == 0 && word.exams.isNotEmpty()) {
-                    builder.withStyle(SpanStyle(color = Color(0xFF0A8F89), fontWeight = FontWeight.SemiBold)) {
+                    builder.withStyle(SpanStyle(color = Color(0xFF055C58), fontWeight = FontWeight.SemiBold)) {
                         append(word.text)
                     }
                 } else {
@@ -638,7 +636,7 @@ private fun buildStoryParagraphSegments(
                 ) {
                     Text(
                         text = "译",
-                        color = Color(22, 40, 51).copy(alpha = 0.7f),
+                        color = StagePanelText.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         lineHeight = 10.sp,
                         fontFamily = AppFontFamily,

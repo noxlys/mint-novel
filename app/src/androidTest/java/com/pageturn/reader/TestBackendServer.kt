@@ -211,6 +211,7 @@ class TestBackendServer(
             "get_grades" -> fixture("get_grades.json")
             "get_book_packages" -> fixture("get_book_packages.json")
             "get_books" -> fixture("get_books.json")
+            "get_all_articles" -> fixture("get_all_articles.json")
             else -> success()
         }
     }

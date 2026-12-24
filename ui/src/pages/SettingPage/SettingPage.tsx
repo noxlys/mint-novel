@@ -104,7 +104,7 @@ export default function SettingPage() {
           </div>
           <div className={styles.row}>
             <span className={styles.label}>应用名称</span>
-            <span className={styles.desc}>纸页阅读</span>
+            <span className={styles.desc}>{document.title}</span>
           </div>
         </div>
       </section>

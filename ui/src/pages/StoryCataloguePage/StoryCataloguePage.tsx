@@ -9,8 +9,9 @@ import styles from './StoryCataloguePage.module.css'
 import { useStoryCataloguePage } from './useStoryCataloguePage'
 
 export default function StoryCataloguePage() {
-  const { bookId: bookIdParam } = useParams()
-  const bookId = Number(bookIdParam || 0)
+  const { bookId: bookIdParam = '' } = useParams()
+  const id = Number(bookIdParam)
+  const bookId = /^\d+$/.test(bookIdParam) && Number.isSafeInteger(id) ? id : 0
   const navigate = useNavigate()
 
   const {
@@ -52,6 +53,7 @@ export default function StoryCataloguePage() {
   }
 
   const loading = bookQuery.isLoading || versionsQuery.isLoading
+  const missing = bookId === 0 || (bookQuery.isSuccess && !book)
 
   return (
     <div className={styles.page}>
@@ -103,7 +105,7 @@ export default function StoryCataloguePage() {
           }}
         />
       )}
-      {bookQuery.isSuccess && !book && <Empty description="互动小说不存在" />}
+      {missing && <Empty description="互动小说不存在" />}
 
       {book && chapter && (
         <div className={styles.body}>

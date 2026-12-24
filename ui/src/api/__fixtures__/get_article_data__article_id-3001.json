@@ -1,0 +1,267 @@
+{
+  "code": 1,
+  "message": "success",
+  "data": {
+    "id": 3001,
+    "book_id": 201,
+    "title": "The Lantern Keeper",
+    "title_cn": "守灯人",
+    "author": "原创",
+    "book": {
+      "name": "The Lantern Keeper",
+      "name_cn": "守灯人"
+    },
+    "article_info": {
+      "graphMap": {
+        "nodes": [
+          {
+            "id": 101,
+            "pageIsChapterStartPoint": true
+          },
+          {
+            "id": 102
+          },
+          {
+            "id": 103
+          },
+          {
+            "id": 104
+          }
+        ],
+        "edges": [
+          {
+            "source": 101,
+            "target": 102,
+            "sourceLessonId": 1,
+            "targetLessonId": 1,
+            "type": "pageToPage"
+          },
+          {
+            "source": 102,
+            "target": 103,
+            "sourceLessonId": 1,
+            "targetLessonId": 1,
+            "type": "pageToPage"
+          }
+        ]
+      },
+      "pages": [
+        {
+          "id": 101,
+          "lessonId": 1,
+          "seqNo": 1,
+          "name": "灯塔下的陌生人",
+          "items": [
+            {
+              "id": 1,
+              "comName": "dialogueBranchCom",
+              "type": 2,
+              "dialogueData": {
+                "dialogueOptions": [
+                  {
+                    "relateNpc": {
+                      "id": 11,
+                      "labelName": "旅人"
+                    },
+                    "content": {
+                      "paragraphs": [
+                        {
+                          "id": 1,
+                          "sentences": [
+                            {
+                              "id": 1,
+                              "text": "Hello",
+                              "translate": "",
+                              "words": [
+                                {
+                                  "id": 11,
+                                  "text": "Hello",
+                                  "type": 0,
+                                  "exams": []
+                                },
+                                {
+                                  "id": 12,
+                                  "text": ".",
+                                  "type": 2,
+                                  "exams": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 102,
+          "lessonId": 1,
+          "seqNo": 2,
+          "name": "旧信",
+          "items": [
+            {
+              "id": 2,
+              "comName": "dialogueBranchCom",
+              "type": 1,
+              "asideData": {
+                "content": {
+                  "paragraphs": [
+                    {
+                      "id": 2,
+                      "sentences": [
+                        {
+                          "id": 2,
+                          "text": "A letter",
+                          "translate": "",
+                          "words": [
+                            {
+                              "id": 21,
+                              "text": "A letter",
+                              "type": 0,
+                              "exams": []
+                            },
+                            {
+                              "id": 22,
+                              "text": ".",
+                              "type": 2,
+                              "exams": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 103,
+          "lessonId": 1,
+          "seqNo": 3,
+          "name": "选择",
+          "items": [
+            {
+              "id": 3,
+              "comName": "choiceCom",
+              "type": 3,
+              "selectData": {
+                "stemContent": {
+                  "paragraphs": [
+                    {
+                      "id": 3,
+                      "sentences": [
+                        {
+                          "id": 3,
+                          "text": "What now?",
+                          "translate": "",
+                          "words": [
+                            {
+                              "id": 31,
+                              "text": "What now?",
+                              "type": 0,
+                              "exams": []
+                            },
+                            {
+                              "id": 32,
+                              "text": ".",
+                              "type": 2,
+                              "exams": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "options": [
+                  {
+                    "content": {
+                      "paragraphs": [
+                        {
+                          "id": 4,
+                          "sentences": [
+                            {
+                              "id": 4,
+                              "text": "Open it",
+                              "translate": "",
+                              "words": [
+                                {
+                                  "id": 41,
+                                  "text": "Open it",
+                                  "type": 0,
+                                  "exams": []
+                                },
+                                {
+                                  "id": 42,
+                                  "text": ".",
+                                  "type": 2,
+                                  "exams": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "nextPage": 104
+                  },
+                  {
+                    "content": {
+                      "paragraphs": [
+                        {
+                          "id": 5,
+                          "sentences": [
+                            {
+                              "id": 5,
+                              "text": "Leave",
+                              "translate": "",
+                              "words": [
+                                {
+                                  "id": 51,
+                                  "text": "Leave",
+                                  "type": 0,
+                                  "exams": []
+                                },
+                                {
+                                  "id": 52,
+                                  "text": ".",
+                                  "type": 2,
+                                  "exams": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "nextPage": 102
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 104,
+          "lessonId": 1,
+          "seqNo": 4,
+          "name": "灯亮着",
+          "items": [
+            {
+              "id": 4,
+              "comName": "ending",
+              "titleCn": "灯亮着",
+              "contentCn": "暴风雨过去。"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

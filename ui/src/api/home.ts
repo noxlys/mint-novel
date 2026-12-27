@@ -64,10 +64,16 @@ export function mapBookBrief(raw: Raw): BookBrief {
     coverImg: str(raw.cover_img ?? raw.thumbnail_img),
     thumbnailImg: str(raw.thumbnail_img ?? raw.cover_img),
     introDetail: str(raw.intro_detail ?? raw.book_intro ?? raw.intro),
-    chapterCount: num(raw.chapter_count, undefined as unknown as number) || undefined,
+    chapterCount: num(raw.chapter_count) || undefined,
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : undefined,
+    optionTags: Array.isArray(raw.option_tags) ? raw.option_tags.map(String) : undefined,
     grade: num(raw.grade) || undefined,
     gradeShowName: str(raw.grade_show_name) || undefined,
+    doubanScore: str(raw.douban_score) || undefined,
+    recommendPercent: num(raw.recommend_percent) || undefined,
+    isInBookshelf: Boolean(raw.is_in_bookshelf),
+    readingMode: num(raw.reading_mode),
+    articleId: num(raw.article_id) || undefined,
   }
 }
 

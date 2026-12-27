@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "fixtures": "node scripts/record-fixtures.mjs"
+    "fixtures": "node scripts/record-fixtures.mjs",
+    "golden": "UPDATE_GOLDEN=1 vitest run tests/golden.test.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",

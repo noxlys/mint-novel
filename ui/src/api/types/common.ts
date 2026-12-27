@@ -13,8 +13,14 @@ export interface BookBrief {
   introDetail: string
   chapterCount?: number
   tags?: string[]
+  optionTags?: string[]
   grade?: number
   gradeShowName?: string
+  doubanScore?: string
+  recommendPercent?: number
+  isInBookshelf?: boolean
+  readingMode?: number
+  articleId?: number
 }
 
 export interface ArticleBrief {

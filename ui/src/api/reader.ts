@@ -123,20 +123,9 @@ export async function queryWordDict(word: string): Promise<WordDictResult> {
   return mapWordDict(raw ?? {}, word)
 }
 
-export async function getArticleData(params: {
-  article_id: number
-  book_id?: number
-}): Promise<ArticleDetail | null> {
-  const raw = await request<Raw>('get_article_data', { query: params })
-  if (!raw) return null
-
-  const info = (raw.article_info ?? {}) as Raw
-  const content = (info.content ?? {}) as Raw
-  const rawParagraphs = Array.isArray(content.paragraphs)
-    ? (content.paragraphs as Raw[])
-    : []
-
-  const paragraphs: ArticleParagraph[] = rawParagraphs.map((p) => ({
+export function mapParagraphs(raw: unknown): ArticleParagraph[] {
+  if (!Array.isArray(raw)) return []
+  return (raw as Raw[]).map((p) => ({
     id: num(p.id),
     sentences: (Array.isArray(p.sentences) ? (p.sentences as Raw[]) : []).map((s) => ({
       id: num(s.id),
@@ -151,6 +140,18 @@ export async function getArticleData(params: {
       })),
     })),
   }))
+}
+
+export async function getArticleData(params: {
+  article_id: number
+  book_id?: number
+}): Promise<ArticleDetail | null> {
+  const raw = await request<Raw>('get_article_data', { query: params })
+  if (!raw) return null
+
+  const info = (raw.article_info ?? {}) as Raw
+  const content = (info.content ?? {}) as Raw
+  const paragraphs: ArticleParagraph[] = mapParagraphs(content.paragraphs)
 
   const rawBook = (raw.book ?? null) as Raw | null
   const book: ArticleBook | null = rawBook
@@ -254,6 +255,18 @@ export function getNotes(articleId: number): Promise<NoteItem[]> {
   return request<Raw[]>('get_notes', {
     query: { article_id: articleId },
   }).then((list) =>
+    (list ?? []).map((n) => ({
+      id: num(n.id ?? n.cid),
+      articleId: num(n.article_id),
+      sentenceId: str(n.sentence_id),
+      content: str(n.content),
+      createdAt: str(n.created_at),
+    })),
+  )
+}
+
+export function getMyNotes(): Promise<NoteItem[]> {
+  return request<Raw[]>('get_my_notes').then((list) =>
     (list ?? []).map((n) => ({
       id: num(n.id ?? n.cid),
       articleId: num(n.article_id),

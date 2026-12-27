@@ -50,7 +50,7 @@ python3 import_dict.py --db ./reader.db --skip-ecdict
 - 其他地址：把后端跑在电脑上，然后指定地址启动一次 APK（会记住）：
 
 ```sh
-adb shell am start -n com.pageturn.reader/.ReaderActivity --es api_base http://192.168.1.100:8787
+adb shell am start -n com.pageturn.reader/.WebShellActivity --es api_base http://192.168.1.100:8787
 ```
 
 也可以在已 root/可调试设备上修改 `SharedPreferences`（`reader.xml` 的 `api_base`）。

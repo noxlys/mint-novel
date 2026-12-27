@@ -1,0 +1,124 @@
+{
+  "pageItems": [
+    {
+      "articleId": 1001,
+      "author": "欧·亨利",
+      "authorEn": "O. Henry",
+      "bookId": 101,
+      "bookVersionId": 101,
+      "chapterCount": 2,
+      "coverImg": "",
+      "doubanScore": "9.2",
+      "grade": 600,
+      "gradeShowName": "高阶",
+      "introDetail": "圣诞节前夜，一对清贫的年轻夫妻各自卖掉了自己最珍贵的东西，只为给对方买一份礼物。最珍贵的礼物，从来不是用金钱来衡量的。",
+      "isInBookshelf": false,
+      "name": "The Gift of the Magi",
+      "nameCn": "麦琪的礼物",
+      "nationality": "美国",
+      "optionTags": [
+        "经典常读"
+      ],
+      "readingMode": 0,
+      "recommendPercent": 96,
+      "tags": [
+        "小说",
+        "爱情",
+        "温暖"
+      ],
+      "thumbnailImg": "",
+      "title": "The Gift of the Magi",
+      "titleCn": "麦琪的礼物"
+    },
+    {
+      "articleId": 1003,
+      "author": "奥斯卡·王尔德",
+      "authorEn": "Oscar Wilde",
+      "bookId": 102,
+      "bookVersionId": 102,
+      "chapterCount": 2,
+      "coverImg": "",
+      "doubanScore": "9.0",
+      "grade": 500,
+      "gradeShowName": "中阶",
+      "introDetail": "一座城市中央的王子雕像看见了人间的苦难，在小燕子的帮助下，把身上的宝石与金片送给需要帮助的人。",
+      "isInBookshelf": false,
+      "name": "The Happy Prince",
+      "nameCn": "快乐王子",
+      "nationality": "英国",
+      "optionTags": [
+        "入门常读"
+      ],
+      "readingMode": 0,
+      "recommendPercent": 93,
+      "tags": [
+        "童话",
+        "温情",
+        "经典"
+      ],
+      "thumbnailImg": "",
+      "title": "The Happy Prince",
+      "titleCn": "快乐王子"
+    },
+    {
+      "articleId": 1005,
+      "author": "伊索",
+      "authorEn": "Aesop",
+      "bookId": 103,
+      "bookVersionId": 103,
+      "chapterCount": 2,
+      "coverImg": "",
+      "doubanScore": "8.8",
+      "grade": 400,
+      "gradeShowName": "中阶",
+      "introDetail": "短小精悍的寓言故事，在简单的叙述里藏着关于诚实、友谊与智慧的道理。",
+      "isInBookshelf": false,
+      "name": "Aesop’s Fables",
+      "nameCn": "伊索寓言",
+      "nationality": "古希腊",
+      "optionTags": [
+        "入门必读"
+      ],
+      "readingMode": 0,
+      "recommendPercent": 90,
+      "tags": [
+        "寓言",
+        "哲理",
+        "入门"
+      ],
+      "thumbnailImg": "",
+      "title": "Aesop’s Fables",
+      "titleCn": "伊索寓言"
+    },
+    {
+      "articleId": 3001,
+      "author": "原创",
+      "authorEn": "Mint Original",
+      "bookId": 201,
+      "bookVersionId": 201,
+      "chapterCount": 1,
+      "coverImg": "",
+      "doubanScore": "9.1",
+      "grade": 500,
+      "gradeShowName": "中阶",
+      "introDetail": "互动故事",
+      "isInBookshelf": false,
+      "name": "The Lantern Keeper",
+      "nameCn": "守灯人",
+      "nationality": "中国",
+      "optionTags": [
+        "上新"
+      ],
+      "readingMode": 0,
+      "recommendPercent": 92,
+      "tags": [
+        "悬疑",
+        "奇幻"
+      ],
+      "thumbnailImg": "",
+      "title": "The Lantern Keeper",
+      "titleCn": "守灯人"
+    }
+  ],
+  "pageOver": true
+}

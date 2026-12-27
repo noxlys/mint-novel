@@ -22,11 +22,11 @@ class SearchViewModel(
     private val cache = graph.queryCache
 
     val booksState: StateFlow<QueryState<PageResult<BookBrief>>> =
-        cache.observe(listOf("search", "books"), staleTimeMs = 5 * 60_000L) { graph.bookApi.getBooks(pageSize = 100) }
+        cache.observe(listOf("search", "books"), staleTimeMs = 5 * 60_000L) { graph.bookApi.getEveryBook() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
     val articlesState: StateFlow<QueryState<PageResult<ArticleBrief>>> =
-        cache.observe(listOf("search", "articles"), staleTimeMs = 5 * 60_000L) { graph.bookApi.getAllArticles(pageSize = 100) }
+        cache.observe(listOf("search", "articles"), staleTimeMs = 5 * 60_000L) { graph.bookApi.getEveryArticle() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
     private val _keyword = MutableStateFlow(

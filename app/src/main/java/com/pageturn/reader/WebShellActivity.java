@@ -83,8 +83,8 @@ public class WebShellActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
         if (!BuildConfig.DEBUG) {
             // release 包不接受外部传入的 api_base，也不使用旧版可能被外部写入的地址
+            // 不覆盖 prefs，保留旧版本保存的自建后端地址
             apiBase = DEFAULT_API_BASE;
-            prefs.edit().putString("api_base", apiBase).apply();
         } else {
             String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
             if (fromIntent != null && !fromIntent.trim().isEmpty()) {
@@ -184,7 +184,7 @@ public class WebShellActivity extends Activity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
 
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         webView.addJavascriptInterface(new LocalSiteBridge(), "ReaderBridge");
         webView.setWebChromeClient(new WebChromeClient());

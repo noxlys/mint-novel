@@ -151,8 +151,34 @@ class BookApi(private val client: ApiClient) {
         return mapPackage(obj)
     }
 
-    suspend fun getAllArticles(pageSize: Long? = null): PageResult<ArticleBrief> {
-        val query = if (pageSize != null) mapOf("page_size" to pageSize) else emptyMap()
+    /** 按游标翻页取全部书籍；搜索和书城在客户端过滤，只取首页会漏结果。 */
+    suspend fun getEveryBook(): PageResult<BookBrief> =
+        collectPages({ it.bookId }) { cursor -> getBooks(pageSize = 100, lastBookId = cursor) }
+
+    suspend fun getEveryArticle(): PageResult<ArticleBrief> =
+        collectPages({ it.articleId }) { cursor -> getAllArticles(pageSize = 100, lastArticleId = cursor) }
+
+    private suspend fun <T> collectPages(
+        idOf: (T) -> Long,
+        fetch: suspend (Long?) -> PageResult<T>,
+    ): PageResult<T> {
+        val items = LinkedHashMap<Long, T>()
+        var cursor: Long? = null
+        while (true) {
+            val page = fetch(cursor)
+            val before = items.size
+            page.pageItems.forEach { items[idOf(it)] = it }
+            // 没有新条目时停止，避免服务端忽略游标造成死循环
+            if (page.pageOver || items.size == before) break
+            cursor = idOf(page.pageItems.last())
+        }
+        return PageResult(pageItems = items.values.toList(), pageOver = true)
+    }
+
+    suspend fun getAllArticles(pageSize: Long? = null, lastArticleId: Long? = null): PageResult<ArticleBrief> {
+        val query = linkedMapOf<String, Any?>()
+        if (pageSize != null) query["page_size"] = pageSize
+        if (lastArticleId != null) query["last_article_id"] = lastArticleId
         val raw = client.request("get_all_articles", query = query)
         if (raw is JsonArray) {
             return PageResult(

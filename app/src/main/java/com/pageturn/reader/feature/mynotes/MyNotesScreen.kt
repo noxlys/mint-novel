@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.mynotes
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ fun MyNotesScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 28.dp),
             ) {

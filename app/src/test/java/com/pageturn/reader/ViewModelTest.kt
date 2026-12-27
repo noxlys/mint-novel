@@ -16,6 +16,7 @@ import com.pageturn.reader.core.prefs.ReaderSettingsController
 import com.pageturn.reader.core.prefs.StoryProgressStore
 import com.pageturn.reader.core.prefs.StoryProgressWriter
 import com.pageturn.reader.core.prefs.storyProgressKey
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.pageturn.reader.core.query.QueryCache
 import com.pageturn.reader.core.query.QueryState
@@ -271,6 +272,31 @@ class ViewModelTest {
             advanceUntilIdle()
             assertEquals("显式 pageId 最优先", 102L, vmExplicit.engineState.value.currentPageId)
             job2.cancel()
+            store.clear()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun storyStageRestoredPageBeatsRoutePageAfterProcessDeath() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val api = StoryApi(
+                ApiClient(
+                    TestFixtures.routingClient(storyRoutes(), mapOf("interactive_story/record_node" to "POST"), null),
+                    { "http://test.local" },
+                    ioDispatcher = Dispatchers.Unconfined,
+                ),
+            )
+            val cache = QueryCache(this, retryCount = 0, fetchDispatcher = Dispatchers.Unconfined)
+            val saved = SavedStateHandle(mapOf(StoryStageViewModel.KEY_PAGE_ID to 103L))
+            val vm = StoryStageViewModel(cache, api, FakeProgressStore(), this, 3001, 201, 102L, saved)
+            val store = ViewModelStore().also { it.put("vm", vm) }
+            val job = backgroundScope.launch { vm.articleState.collect { } }
+            advanceUntilIdle()
+            assertEquals(103L, vm.engineState.value.currentPageId)
+            job.cancel()
             store.clear()
         } finally {
             Dispatchers.resetMain()

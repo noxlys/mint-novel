@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.setting
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -73,6 +74,7 @@ fun SettingScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 28.dp),
             ) {

@@ -229,6 +229,9 @@ jobs:
       - name: Run Android unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Compile release (R8) and instrumentation tests
+        run: ./gradlew assembleRelease assembleDebugAndroidTest --stacktrace
+
       - name: Run Android Lint (lintDebug)
         run: ./gradlew lintDebug --stacktrace
 

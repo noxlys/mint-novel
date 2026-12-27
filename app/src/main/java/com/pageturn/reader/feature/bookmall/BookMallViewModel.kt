@@ -24,7 +24,7 @@ class BookMallViewModel(
     private val cache = graph.queryCache
 
     val booksState: StateFlow<QueryState<PageResult<BookBrief>>> =
-        cache.observe(listOf("book-mall", "books")) { graph.bookApi.getBooks(pageSize = 100) }
+        cache.observe(listOf("book-mall", "books")) { graph.bookApi.getEveryBook() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
     val tagsState: StateFlow<QueryState<List<TagItem>>> =

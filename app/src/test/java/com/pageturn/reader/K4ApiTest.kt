@@ -10,7 +10,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +54,25 @@ class K4ApiTest {
         assertEquals("麦琪的礼物", arrayResult.pageItems[0].titleCn)
         assertEquals("欧·亨利", arrayResult.pageItems[0].author)
         assertTrue(arrayResult.pageOver)
+    }
+
+    @Test
+    fun everyBookAndArticleFollowsCursorsUntilPageOver() = runBlocking {
+        val captured = mutableListOf<Request>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val url = chain.request().url
+            captured.add(chain.request())
+            val first = url.queryParameter("last_book_id") == null && url.queryParameter("last_article_id") == null
+            val id = if (first) 2 else 1
+            val body = """{"code":1,"message":"success","data":{"page_items":[{"book_id":$id,"article_id":$id}],"page_over":${!first}}}"""
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val api = BookApi(ApiClient(client, { "http://test.local" }))
+        assertEquals(listOf(2L, 1L), api.getEveryBook().pageItems.map { it.bookId })
+        assertEquals("2", captured[1].url.queryParameter("last_book_id"))
+        assertEquals(listOf(2L, 1L), api.getEveryArticle().pageItems.map { it.articleId })
+        assertEquals("2", captured[3].url.queryParameter("last_article_id"))
     }
 
     @Test

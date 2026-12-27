@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.story
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pageturn.reader.app.AppGraph
@@ -45,12 +46,14 @@ class StoryStageViewModel internal constructor(
     private val articleId: Long,
     private val bookIdParam: Long,
     private val pageIdParam: Long?,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     constructor(
         graph: AppGraph,
         articleId: Long,
         bookIdParam: Long,
         pageIdParam: Long?,
+        savedStateHandle: SavedStateHandle,
     ) : this(
         graph.queryCache,
         graph.storyApi,
@@ -59,7 +62,11 @@ class StoryStageViewModel internal constructor(
         articleId,
         bookIdParam,
         pageIdParam,
+        savedStateHandle,
     )
+
+    // 进程被回收前读者翻到的页；优先于路由里的初始 pageId
+    private val restoredPageId: Long? = savedStateHandle[KEY_PAGE_ID]
 
     private val progressWriter = StoryProgressWriter(progressStore)
 
@@ -199,7 +206,7 @@ class StoryStageViewModel internal constructor(
                     if (!info.resolved || info.state is QueryState.Loading) return@collect
                     val pageId = StoryEngine.initialPageId(
                         article,
-                        pageIdParam,
+                        restoredPageId?.takeIf { id -> article.pages.any { it.id == id } } ?: pageIdParam,
                         (info.state as? QueryState.Success)?.data,
                         progressStore.get(articleId, info.versionId),
                     ) ?: return@collect
@@ -297,7 +304,10 @@ class StoryStageViewModel internal constructor(
     private fun apply(result: StoryReduceResult, article: StoryArticle?) {
         val previousPageId = _engineState.value.currentPageId
         _engineState.value = result.state
-        if (result.state.currentPageId != previousPageId) manualNavigation = true
+        if (result.state.currentPageId != previousPageId) {
+            manualNavigation = true
+            savedStateHandle[KEY_PAGE_ID] = result.state.currentPageId
+        }
         if (article == null || result.effects.isEmpty()) return
         val versionId = currentVersionId()
         result.effects.forEach { effect ->
@@ -380,4 +390,8 @@ class StoryStageViewModel internal constructor(
     fun retryArticle() = cache.invalidate(listOf("story", "article", articleId))
 
     fun retrySummary() = cache.invalidate(listOf("story", "summary", articleId))
+
+    internal companion object {
+        const val KEY_PAGE_ID = "story_current_page_id"
+    }
 }

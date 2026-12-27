@@ -4,7 +4,7 @@
 
 ## 1. 现状与风险
 
-- `keystore.properties`（包含签名口令字段）与 `release/mint-novel-release.jks` 当前仍被 Git 跟踪，二者由历史提交 `5d98dc3` 引入，且同样存在于 `origin/main` 引用中。
+- `keystore.properties`（包含签名口令字段）与 `release/mint-novel-release.jks` 已停止被 Git 跟踪，但二者由历史提交 `5d98dc3` 引入，仍可从公开仓库的 Git 历史中取得。
 - 影响：任何能读取仓库（含历史、fork、缓存、构建日志）的人都可能同时拿到密钥库和口令，从而用与线上包相同的证书签名 `com.pageturn.reader` 的 APK。Android 安装器只校验包名与签名证书一致；客户端更新弹窗虽已校验包名、versionCode、证书、sha256 与下载域名，但无法防御持有正式签名密钥的攻击者伪造同证书新包。
 - 无论仓库当前是公开还是私有，都应视为潜在暴露：需要核实仓库可见性、协作者/部署密钥、fork、CI 日志与克隆副本。
 - 当前 `minSdk 26`（Android 8.0），`targetSdk 35`；自建分发（非 Google Play App Signing）。不能直接“换密钥重签”同一包名：Android 要求同包名升级的签名证书一致；APK Signature Scheme v3 的密钥轮换要求 Android 9+，且 8.x 存量设备无法透明完成轮换。

@@ -1,5 +1,7 @@
 package com.pageturn.reader.core.prefs
 
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -18,7 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
-private val Context.readerSettingsDataStore by preferencesDataStore(name = "reader_settings")
+private val Context.readerSettingsDataStore by preferencesDataStore(
+    name = "reader_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 data class ReaderSettings(
     val fontSize: Int = 16,
@@ -58,14 +63,14 @@ class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) :
 
     override fun setFontSize(size: Int) {
         scope.launch {
-            dataStore.edit { prefs -> prefs[FONT_SIZE] = size.coerceIn(14, 24) }
+            update { prefs -> prefs[FONT_SIZE] = size.coerceIn(14, 24) }
         }
     }
 
     /** 基于 DataStore 里的最新值做加减，避免连点 A+/A- 时用旧值覆盖丢步。 */
     override fun adjustFontSize(delta: Int) {
         scope.launch {
-            dataStore.edit { prefs ->
+            update { prefs ->
                 val current = (prefs[FONT_SIZE] ?: 16).coerceIn(14, 24)
                 prefs[FONT_SIZE] = (current + delta).coerceIn(14, 24)
             }
@@ -74,13 +79,21 @@ class ReaderSettingsStore(context: Context, private val scope: CoroutineScope) :
 
     override fun toggleDarkMode() {
         scope.launch {
-            dataStore.edit { prefs -> prefs[DARK_MODE] = !(prefs[DARK_MODE] ?: false) }
+            update { prefs -> prefs[DARK_MODE] = !(prefs[DARK_MODE] ?: false) }
         }
     }
 
     override fun toggleTranslation() {
         scope.launch {
-            dataStore.edit { prefs -> prefs[SHOW_TRANSLATION] = !(prefs[SHOW_TRANSLATION] ?: false) }
+            update { prefs -> prefs[SHOW_TRANSLATION] = !(prefs[SHOW_TRANSLATION] ?: false) }
+        }
+    }
+
+    private suspend fun update(transform: (MutablePreferences) -> Unit) {
+        try {
+            dataStore.edit { transform(it) }
+        } catch (_: IOException) {
+            // 磁盘已满等情况：本次修改丢弃，保持原设置
         }
     }
 

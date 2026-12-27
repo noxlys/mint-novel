@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.story
 
+import androidx.lifecycle.createSavedStateHandle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -114,7 +115,7 @@ fun StoryStageScreen(
 ) {
     val graph = LocalAppGraph.current
     val vm: StoryStageViewModel = viewModel(key = "stage-$articleId-${pageIdParam ?: ""}") {
-        StoryStageViewModel(graph, articleId, bookIdParam, pageIdParam)
+        StoryStageViewModel(graph, articleId, bookIdParam, pageIdParam, createSavedStateHandle())
     }
     val articleState by vm.articleState.collectAsStateWithLifecycle()
     val runState by vm.runState.collectAsStateWithLifecycle()

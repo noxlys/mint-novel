@@ -15,7 +15,8 @@ class AppPrefs(context: Context) {
     fun resolveApiBase(intentApiBase: String?): String {
         val stored = prefs.getString(KEY_API_BASE, null)
         val base = resolveApiBaseValue(BuildConfig.DEBUG, intentApiBase, stored)
-        prefs.edit().putString(KEY_API_BASE, base).apply()
+        // release 包只使用默认地址，但不能覆盖旧版本保存的自建后端地址
+        if (BuildConfig.DEBUG) prefs.edit().putString(KEY_API_BASE, base).apply()
         return base
     }
 

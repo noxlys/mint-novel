@@ -54,19 +54,21 @@ class StoryCatalogueViewModel(
             ).asStateFlow()
         }
 
-    private val rawChapterIndex = MutableStateFlow(0)
+    private val selectedChapterIndex = MutableStateFlow<Int?>(null)
 
     val chapters: StateFlow<List<ChapterBrief>> = bookState
         .map { onlineChapters(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val chapterIndex: StateFlow<Int> = combine(onlineChaptersFlow(), rawChapterIndex) { list, index ->
-        if (list.isNotEmpty()) index.coerceIn(0, list.size - 1) else 0
+    val chapterIndex: StateFlow<Int> = combine(chapters, selectedChapterIndex, versionsState) { list, selected, state ->
+        val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
+        val current = data?.versions?.firstOrNull { it.versionId == data.activeVersionId }
+        StoryEngine.catalogueIndex(list, selected, current?.resumeArticleId)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    private val chapterFlow: Flow<ChapterBrief?> = combine(onlineChaptersFlow(), rawChapterIndex) { list, index ->
-        if (list.isEmpty()) null else list[index.coerceIn(0, list.size - 1)]
-    }
+    private val chapterFlow: Flow<ChapterBrief?> = combine(chapters, chapterIndex) { list, index ->
+        list.getOrNull(index)
+    }.distinctUntilChanged()
 
     private val versionIdFlow: Flow<Long> = versionsState
         .map { state ->
@@ -156,10 +158,8 @@ class StoryCatalogueViewModel(
         return data?.chapters?.filter { it.isOnline } ?: emptyList()
     }
 
-    private fun onlineChaptersFlow(): Flow<List<ChapterBrief>> = bookState.map { onlineChapters(it) }
-
     fun selectChapter(index: Int) {
-        rawChapterIndex.value = index
+        selectedChapterIndex.value = index
     }
 
     fun openVersions() {
@@ -189,6 +189,7 @@ class StoryCatalogueViewModel(
             _switchPending.value = true
             try {
                 storyApi.switchStoryVersion(bookId, versionId)
+                selectedChapterIndex.value = null
                 _showVersions.value = false
                 showToast("已切换版本")
                 cache.invalidate(listOf("story"))

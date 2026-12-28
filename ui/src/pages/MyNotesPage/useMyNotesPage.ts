@@ -16,6 +16,7 @@ export function useMyNotesPage() {
     onSuccess: () => {
       showToast('笔记已删除')
       void queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['user', 'stat'] })
     },
     onError: () => showToast('删除失败，请重试'),
   })

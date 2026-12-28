@@ -3,10 +3,15 @@ import {
   getBookDetail,
   getBookMallTags,
   getBooks,
+  getBookPackages,
+  getEveryBook,
+  getEveryArticle,
   getMyDoneArticles,
   getTags,
 } from '../src/api/book'
 import { addBookshelfBook } from '../src/api/shelf'
+import { getArticleData } from '../src/api/reader'
+import { getStoryBookDetail } from '../src/api/story'
 import { getSettings, submitSetting } from '../src/api/user'
 
 function stubFetch(data: unknown) {
@@ -48,6 +53,27 @@ describe('book api (M4)', () => {
     expect(fromObject.pageOver).toBe(false)
   })
 
+  it('follows book and article cursors, page numbers and a repeated final page', async () => {
+    const urls: URL[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const parsed = new URL(url)
+      urls.push(parsed)
+      const q = parsed.searchParams
+      const pack = parsed.pathname.endsWith('/get_book_packages')
+      const first = pack ? q.get('page') === '1' : !q.has('last_book_id') && !q.has('last_article_id')
+      const id = first ? 22 : 11
+      const data = { page_items: [{ book_id: id, article_id: id, pack_id: id }], page_over: !first && !pack }
+      return { ok: true, json: async () => ({ code: 1, data }) }
+    }))
+    expect((await getEveryBook()).pageItems.map((i) => i.bookId)).toEqual([22, 11])
+    expect(urls[1].searchParams.get('last_book_id')).toBe('22')
+    expect((await getEveryArticle('轨道')).pageItems.map((i) => i.articleId)).toEqual([22, 11])
+    expect(urls[3].searchParams.get('last_article_id')).toBe('22')
+    expect(urls[3].searchParams.get('keyword')).toBe('轨道')
+    expect((await getBookPackages()).map((i) => i.packageId)).toEqual([22, 11])
+    expect(urls.slice(4).map((url) => url.searchParams.get('page'))).toEqual(['1', '2', '3'])
+  })
+
   it('maps book detail chapters', async () => {
     stubFetch({
       book_id: 103,
@@ -66,6 +92,24 @@ describe('book api (M4)', () => {
     expect(detail?.readingMode).toBe(0)
     expect(detail?.isInBookshelf).toBe(true)
     expect(detail?.chapters[0]).toMatchObject({ chapterId: 1005, titleCn: '狐狸', wordsCount: 51 })
+  })
+
+  it('uses local chapter availability for older servers and preserves locked books', async () => {
+    const book = {
+      book_id: 101, readable: true, buy_status: 1, chapter_count: 7,
+      chapter_simple_info: [{ chapter_id: 13, is_online: 0 }, { chapter_id: 14, is_online: 1 }],
+    }
+    stubFetch(book)
+    const detail = await getBookDetail(101)
+    expect(detail?.chapterCount).toBe(2)
+    expect(detail?.chapters.filter((c) => c.isOnline)).toHaveLength(2)
+    expect((await getStoryBookDetail(101))?.chapters.filter((c) => c.isOnline)).toHaveLength(2)
+    stubFetch({ book, id: 13 })
+    expect((await getArticleData({ article_id: 13 }))?.book?.chapters.filter((c) => c.isOnline)).toHaveLength(2)
+    stubFetch({ ...book, readable: false })
+    expect((await getBookDetail(101))?.chapters.some((c) => c.isOnline)).toBe(false)
+    stubFetch({ chapter_simple_info: book.chapter_simple_info })
+    expect((await getBookDetail(101))?.chapters.map((c) => c.isOnline)).toEqual([false, true])
   })
 
   it('normalizes tags from array and page_items', async () => {

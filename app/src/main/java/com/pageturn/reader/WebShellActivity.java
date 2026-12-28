@@ -24,6 +24,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -38,6 +39,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.pageturn.reader.app.MainActivity;
+import com.pageturn.reader.app.ReaderApp;
+import com.pageturn.reader.core.network.WebReaderBridge;
 
 import org.json.JSONObject;
 
@@ -59,9 +62,10 @@ public class WebShellActivity extends Activity {
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String ASSET_ROOT = "web-v2";
     private static final String START_URL = "https://appassets.androidplatform.net/web-v2/index.html";
-    private static final String DEFAULT_API_BASE = "http://193.112.22.24:8787";
-    private static final String LEGACY_API_BASE = "http://10.0.2.2:8787";
     private WebView webView;
+    private WebReaderBridge readerApi;
+    private String lastRoute;
+    private boolean resumed;
     private ProgressBar progressBar;
     private String apiBase;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -80,27 +84,8 @@ public class WebShellActivity extends Activity {
     };
 
     private void resolveApiBase() {
-        android.content.SharedPreferences prefs = getSharedPreferences("reader", MODE_PRIVATE);
-        if (!BuildConfig.DEBUG) {
-            // release 包不接受外部传入的 api_base，也不使用旧版可能被外部写入的地址
-            // 不覆盖 prefs，保留旧版本保存的自建后端地址
-            apiBase = DEFAULT_API_BASE;
-        } else {
-            String fromIntent = getIntent() != null ? getIntent().getStringExtra("api_base") : null;
-            if (fromIntent != null && !fromIntent.trim().isEmpty()) {
-                apiBase = fromIntent.trim();
-                prefs.edit().putString("api_base", apiBase).apply();
-            } else {
-                apiBase = prefs.getString("api_base", DEFAULT_API_BASE);
-                if (LEGACY_API_BASE.equals(apiBase)) {
-                    apiBase = DEFAULT_API_BASE;
-                    prefs.edit().putString("api_base", apiBase).apply();
-                }
-            }
-        }
-        while (apiBase.endsWith("/")) {
-            apiBase = apiBase.substring(0, apiBase.length() - 1);
-        }
+        String fromIntent = getIntent() == null ? null : getIntent().getStringExtra("api_base");
+        apiBase = ((ReaderApp) getApplication()).getGraph().resolveApiBase(fromIntent);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -108,6 +93,7 @@ public class WebShellActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         resolveApiBase();
+        lastRoute = getIntent() == null ? null : getIntent().getStringExtra("start_hash");
 
         android.content.SharedPreferences readerPrefs = getSharedPreferences("reader", MODE_PRIVATE);
         String uiExtra = getIntent() != null ? getIntent().getStringExtra("ui") : null;
@@ -119,14 +105,7 @@ public class WebShellActivity extends Activity {
             }
         }
         if (!forceWeb && "native".equals(readerPrefs.getString("ui", "web"))) {
-            Intent nativeIntent = new Intent(this, MainActivity.class);
-            nativeIntent.putExtra("api_base", apiBase);
-            String hash = getIntent() != null ? getIntent().getStringExtra("start_hash") : null;
-            if (hash != null && !hash.trim().isEmpty()) {
-                nativeIntent.putExtra("start_hash", hash.trim());
-            }
-            startActivity(nativeIntent);
-            finish();
+            openNative();
             return;
         }
 
@@ -145,6 +124,7 @@ public class WebShellActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         webView = new WebView(this);
+        webView.setId(R.id.reader_web_view);
         webView.setBackgroundColor(Color.WHITE);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -166,7 +146,7 @@ public class WebShellActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
@@ -182,10 +162,11 @@ public class WebShellActivity extends Activity {
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
-        cookieManager.setAcceptThirdPartyCookies(webView, true);
+        cookieManager.setAcceptThirdPartyCookies(webView, false);
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
+        readerApi = new WebReaderBridge(((ReaderApp) getApplication()).getGraph(), apiBase);
         webView.addJavascriptInterface(new LocalSiteBridge(), "ReaderBridge");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new AssetClient());
@@ -195,6 +176,16 @@ public class WebShellActivity extends Activity {
         } else {
             webView.loadUrl(startUrl());
         }
+    }
+
+    private void openNative() {
+        Intent nativeIntent = new Intent(this, MainActivity.class);
+        nativeIntent.putExtra("api_base", apiBase);
+        if (lastRoute != null && !lastRoute.trim().isEmpty()) {
+            nativeIntent.putExtra("start_hash", lastRoute.trim());
+        }
+        startActivity(nativeIntent);
+        finish();
     }
 
     private String startUrl() {
@@ -220,8 +211,9 @@ public class WebShellActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             String scheme = uri.getScheme();
-            if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
-                return false;
+            if (START_URL.equals(uri.buildUpon().fragment(null).build().toString())) return false;
+            if (!request.isForMainFrame() || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                return true;
             }
             try {
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);
@@ -235,20 +227,48 @@ public class WebShellActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             super.onPageStarted(view, url, favicon);
+            if (view != webView) return;
+            readerApi.detach();
             progressBar.setVisibility(View.VISIBLE);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
+            if (view != webView) return;
+            readerApi.attach(view, url);
             progressBar.setVisibility(View.GONE);
             CookieManager.getInstance().flush();
         }
 
         @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            if (view == webView && url != null && url.startsWith(START_URL + "#")) {
+                lastRoute = url.substring(START_URL.length() + 1);
+            }
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != webView) return true;
+            // Discard the dead renderer and its message port. Loading the same page
+            // in a new WebView can crash again. No pending writes are replayed.
+            // A system dialog can take window focus while this Activity remains resumed.
+            boolean visible = resumed && !isFinishing() && !isDestroyed();
+            disposeWebView();
+            if (visible) {
+                Toast.makeText(WebShellActivity.this, "网页已关闭，切换到原生界面", Toast.LENGTH_SHORT).show();
+                openNative();
+            } else {
+                finish();
+            }
+            return true;
+        }
+
+        @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             super.onReceivedError(view, request, error);
-            if (request.isForMainFrame()) {
+            if (view == webView && request.isForMainFrame()) {
                 String url = request.getUrl() == null ? "" : request.getUrl().toString();
                 if (url.startsWith("https://" + APP_HOST + "/")) {
                     showOfflinePage();
@@ -303,23 +323,29 @@ public class WebShellActivity extends Activity {
         try {
             InputStream stream = getAssets().open(ASSET_ROOT + "/" + relPath);
             String mime = mimeType(relPath);
+            String nonce = "text/html".equals(mime) ? java.util.UUID.randomUUID().toString() : null;
             if ("text/html".equals(mime)) {
                 byte[] raw = readAllBytes(stream);
                 stream.close();
                 String page = new String(raw, StandardCharsets.UTF_8);
-                String inject = "<script>window.__READER_API_BASE__=" + jsString(apiBase)
+                String inject = "<script>window.__MINT_NATIVE_API__=true;window.__READER_API_BASE__=" + jsString(apiBase)
                         + ";window.__MINT_APP_VERSION__=" + jsString(appVersionName()) + ";</script>";
                 if (page.contains("<head>")) {
                     page = page.replace("<head>", "<head>" + inject);
                 } else {
                     page = inject + page;
                 }
+                page = page.replace("<script>", "<script nonce=\"" + nonce + "\">");
                 stream = new ByteArrayInputStream(page.getBytes(StandardCharsets.UTF_8));
             }
             String encoding = isTextMime(mime) ? "utf-8" : null;
             WebResourceResponse response = new WebResourceResponse(mime, encoding, stream);
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
+            if ("text/html".equals(mime)) {
+                headers.put("Content-Security-Policy", "script-src 'self' 'nonce-" + nonce
+                        + "'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'");
+            }
             boolean refreshable = "text/html".equals(mime) || "application/javascript".equals(mime) || "text/css".equals(mime) || "application/json".equals(mime);
             headers.put("Cache-Control", refreshable ? "no-cache" : "public, max-age=31536000");
             response.setResponseHeaders(headers);
@@ -382,7 +408,7 @@ public class WebShellActivity extends Activity {
     }
 
     private static String jsString(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        return org.json.JSONObject.quote(value).replace("<", "\\u003c");
     }
 
     private static boolean isTextMime(String mime) {
@@ -437,6 +463,7 @@ public class WebShellActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (webView == null) return;
                     progressBar.setVisibility(View.VISIBLE);
                     webView.loadUrl(startUrl());
                 }
@@ -464,6 +491,7 @@ public class WebShellActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (webView != null) {
             webView.onResume();
         }
@@ -479,7 +507,7 @@ public class WebShellActivity extends Activity {
             return;
         }
         mainHandler.removeCallbacks(updateCheckRunnable);
-        mainHandler.postDelayed(updateCheckRunnable, 1000L);
+        if (!BuildConfig.READER_PREVIEW) mainHandler.postDelayed(updateCheckRunnable, 1000L);
     }
 
     private void maybeCheckForUpdate() {
@@ -790,6 +818,7 @@ public class WebShellActivity extends Activity {
 
     @Override
     protected void onPause() {
+        resumed = false;
         mainHandler.removeCallbacks(updateCheckRunnable);
         if (webView != null) {
             webView.onPause();
@@ -798,14 +827,23 @@ public class WebShellActivity extends Activity {
         super.onPause();
     }
 
+    private void disposeWebView() {
+        if (readerApi != null) {
+            readerApi.destroy();
+            readerApi = null;
+        }
+        WebView view = webView;
+        webView = null;
+        if (view == null) return;
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
+        view.destroy();
+    }
+
     @Override
     protected void onDestroy() {
-        if (webView != null) {
-            webView.stopLoading();
-            webView.setWebViewClient(new WebViewClient());
-            webView.destroy();
-            webView = null;
-        }
+        disposeWebView();
         super.onDestroy();
     }
 }

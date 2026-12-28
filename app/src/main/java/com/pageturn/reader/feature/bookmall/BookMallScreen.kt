@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,42 +86,40 @@ fun BookMallScreen(
 
     Column(modifier = modifier.fillMaxSize().background(Tokens.BgSubtle)) {
         NavBar(title = "书城", onBack = onBack)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().background(Tokens.Bg).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-            ) {
-                when (val state = tagsState) {
-                    QueryState.Loading -> FilterHint("加载分类…")
-                    is QueryState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilterHint("分类加载失败")
-                        LinkText("重试", onClick = vm::retryTags, fontSize = 12)
-                    }
-                    is QueryState.Success -> Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TagChip(label = "全部", active = selectedTag.isEmpty()) {
-                            vm.selectTag("")
+            item(key = "filters") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(Tokens.Bg).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                ) {
+                    when (val state = tagsState) {
+                        QueryState.Loading -> FilterHint("加载分类…")
+                        is QueryState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilterHint("分类加载失败")
+                            LinkText("重试", onClick = vm::retryTags, fontSize = 12)
                         }
-                        tags.forEach { tag ->
-                            TagChip(label = tag.name, active = selectedTag == tag.name) {
-                                vm.selectTag(tag.name)
+                        is QueryState.Success -> Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TagChip(label = "全部", active = selectedTag.isEmpty()) {
+                                vm.selectTag("")
+                            }
+                            tags.forEach { tag ->
+                                TagChip(label = tag.name, active = selectedTag == tag.name) {
+                                    vm.selectTag(tag.name)
+                                }
                             }
                         }
                     }
                 }
             }
-
-            Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                if (packages.isNotEmpty()) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            if (packages.isNotEmpty()) {
+                item(key = "packages") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Text(
                             text = "精选书单",
                             color = Tokens.Text,
@@ -126,40 +127,36 @@ fun BookMallScreen(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(bottom = 10.dp),
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            packages.forEach { pkg -> PackageCard(pkg) { onNavigate(BookGroupDetail(pkg.packageId)) } }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(packages, key = { it.packageId }) { pkg ->
+                                PackageCard(pkg) { onNavigate(BookGroupDetail(pkg.packageId)) }
+                            }
                         }
                     }
                 }
-
-                when (booksState) {
-                    QueryState.Loading -> Skeleton(rows = 5)
-                    is QueryState.Error -> ErrorView(onRetry = vm::retryBooks)
-                    is QueryState.Success -> {
-                        if (filteredBooks.isEmpty()) {
-                            Empty(description = if (selectedTag.isNotEmpty()) "该分类下暂无书籍" else "书城暂无书籍")
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                filteredBooks.chunked(2).forEach { rowBooks ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        rowBooks.forEach { book ->
-                                            BookGridCard(
-                                                book = book,
-                                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                                onClick = { onNavigate(BookDetail(book.bookId)) },
-                                            )
-                                        }
-                                        if (rowBooks.size == 1) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
+            } else if (packagesState is QueryState.Error) {
+                item { LinkText("书单加载失败，点击重试", vm::retryPackages, fontSize = 13) }
+            }
+            when (booksState) {
+                QueryState.Loading -> item { Skeleton(rows = 5) }
+                is QueryState.Error -> item { ErrorView(onRetry = vm::retryBooks) }
+                is QueryState.Success -> {
+                    if (filteredBooks.isEmpty()) {
+                        item { Empty(description = if (selectedTag.isNotEmpty()) "该分类下暂无书籍" else "书城暂无书籍") }
+                    } else {
+                        items(filteredBooks.chunked(2), key = { it.first().bookId }) { rowBooks ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowBooks.forEach { book ->
+                                    BookGridCard(
+                                        book = book,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        onClick = { onNavigate(BookDetail(book.bookId)) },
+                                    )
                                 }
+                                if (rowBooks.size == 1) Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

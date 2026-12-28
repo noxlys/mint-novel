@@ -5,12 +5,20 @@ React 版 WebView 离线包，按 `docs/react-restore-plan.md` 迁移。源码�
 ## 开发
 
 ```sh
-# 1. 启动本地后端（另开终端）
-cd ../server && node server.js
+# 从仓库根目录启动后端，需先创建 PostgreSQL 数据库
+cd server
+npm ci
+DATABASE_URL=postgresql://127.0.0.1:5432/mint_novel TZ=Asia/Shanghai npm start
 
-# 2. 启动前端，/api 和 /static 代理到 http://localhost:8787
-cd ../ui && npm run dev
+# 另开终端，从仓库根目录启动前端
+cd ui
+npm ci
+npm run dev
 ```
+
+开发代理会把 `/api` 和 `/static` 转发给同一个服务。未设置 `DATABASE_URL` 时沿用 SQLite 基础服务。计时、答题和多版本存档的联调及跨客户端回归见 [PostgreSQL 说明](../server/POSTGRES.md)。
+
+浏览器在 HTTPS 或回环地址下为每个服务保存一份独立设备凭证。Android 内置页面通过只发给应用资源页的消息通道调用原生 ApiClient，网页脚本不接收 Android 的凭证。新设备可在「设置 → 设备同步」输入原设备生成的一次性配对码。清除站点数据或卸载应用前，请先确保另一台设备已能访问原有记录。
 
 可选环境变量：
 
@@ -34,14 +42,16 @@ npm run fixtures    # 从本地后端录制接口返回（src/api/__fixtures__/�
 
 ```sh
 # 启动应用
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es ui web
 # 直接打开某个路由
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es start_hash /my-reading
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es ui web --es start_hash /my-reading
 # 指定后端（模拟器访问宿主机）
-adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es api_base http://10.0.2.2:8787
+adb shell am start -S -n com.pageturn.reader/.WebShellActivity --es ui web --es api_base http://10.0.2.2:8787
 ```
 
-只注入 `__READER_API_BASE__` / `__MINT_APP_VERSION__`；`/static/*` 由外壳代理到 `apiBase`，缺失资源返回 404。
+外壳向内置网页注入服务地址 `__READER_API_BASE__`、应用版本 `__MINT_APP_VERSION__` 和通道标记 `__MINT_NATIVE_API__`。页面通过 `MessagePort` 调用接口，凭证只由 Android 端保管。`/static/*` 由外壳代理到 `apiBase`，缺失资源返回 404。
+
+如果前台 WebView 的渲染进程退出，应用会关闭消息通道并回到对应的原生页面。进行中的写入不会自动重发，请先查看记录再决定是否重试。
 
 ## 约定
 

@@ -103,6 +103,7 @@ export function getStarWords(): Promise<StarWordsData> {
 
 export interface AddStarWordInput {
   word: string
+  articleId?: number
   phonetic?: string
   means?: WordMean[]
   sentence?: string
@@ -118,6 +119,7 @@ export function addStarWord(input: AddStarWordInput): Promise<void> {
     method: 'POST',
     body: {
       word: input.word,
+      article_id: input.articleId,
       word_attr: JSON.stringify(wordAttr),
       sentence: input.sentence ?? '',
       translate: input.translate ?? '',

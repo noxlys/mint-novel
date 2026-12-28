@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getAllArticles, getBooks } from '../../api/book'
+import { getEveryArticle, getEveryBook } from '../../api/book'
 import type { ArticleBrief, BookBrief } from '../../api/types/common'
 
 export interface SearchResult {
@@ -19,13 +19,15 @@ export function useSearchPage() {
   const keyword = (params.get('keyword') || '').trim()
 
   const booksQuery = useQuery({
-    queryKey: ['search', 'books'],
-    queryFn: () => getBooks({ page_size: 100 }),
+    queryKey: ['book-mall', 'books'],
+    queryFn: getEveryBook,
+    enabled: Boolean(keyword),
     staleTime: 5 * 60_000,
   })
   const articlesQuery = useQuery({
-    queryKey: ['search', 'articles'],
-    queryFn: () => getAllArticles({ page_size: 100 }),
+    queryKey: ['search', 'articles', keyword],
+    queryFn: () => getEveryArticle(keyword),
+    enabled: Boolean(keyword),
     staleTime: 5 * 60_000,
   })
 

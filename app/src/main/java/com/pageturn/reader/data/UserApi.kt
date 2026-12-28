@@ -18,6 +18,22 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 class UserApi(private val client: ApiClient) {
+    suspend fun connectedDevices(): Int? =
+        client.request("reader/status").asObjectOrEmpty()["devices"]?.jsLong()?.toInt()?.takeIf { it > 0 }
+
+    suspend fun issuePairingCode(): String {
+        val data = client.request("reader/pair", body = JsonObject(emptyMap())).asObjectOrEmpty()
+        return data["code"].strictString().also { require(it.length == 16) }
+    }
+
+    suspend fun acceptPairingCode(code: String) {
+        val data = client.request("reader/accept", body = JsonObject(mapOf("code" to JsonPrimitive(code))))
+        require(data.asObjectOrEmpty()["readerId"].jsLong() > 0)
+    }
+
+    suspend fun revokeOtherDevices() {
+        client.request("reader/revoke_others", body = JsonObject(emptyMap()))
+    }
 
     suspend fun getUserInfo(): UserInfo {
         val data = client.request("get_user_info").asObjectOrEmpty()

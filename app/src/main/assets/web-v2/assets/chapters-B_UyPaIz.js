@@ -1,0 +1,1 @@
+function e(e){return e.readable===!0&&Number(e.buy_status)>0}function t(t,n){return t.readable===!1||!(Number(n.chapter_id)>0)?!1:Number(n.is_online)===1||n.is_online===0&&e(t)}function n(t){if(e(t)&&Array.isArray(t.chapter_simple_info))return t.chapter_simple_info.length;let n=Number(t.chapter_count);return Number.isFinite(n)?n:0}export{n,t};

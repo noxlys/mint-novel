@@ -16,7 +16,7 @@ import { getSavedStoryProgress } from '../../stores/storyProgress'
 export function useStoryCataloguePage(bookId: number) {
   const queryClient = useQueryClient()
   const { message: toastMessage, showToast } = useToast()
-  const [chapterIndex, setChapterIndex] = useState(0)
+  const [chapterIndex, setChapterIndex] = useState<number | null>(null)
   const [showVersions, setShowVersions] = useState(false)
   const [showEndings, setShowEndings] = useState(false)
 
@@ -38,7 +38,9 @@ export function useStoryCataloguePage(bookId: number) {
     () => (bookQuery.data?.chapters ?? []).filter((c) => c.isOnline),
     [bookQuery.data],
   )
-  const safeIndex = chapters.length ? Math.min(chapterIndex, chapters.length - 1) : 0
+  const lastChapter = versionsQuery.data?.versions.find((v) => v.versionId === versionId)?.resumeArticleId
+  const savedIndex = chapters.findIndex((c) => c.chapterId === lastChapter)
+  const safeIndex = Math.max(0, Math.min(chapterIndex ?? savedIndex, chapters.length - 1))
   const chapter = chapters[safeIndex]
 
   const pathQuery = useQuery({
@@ -73,6 +75,7 @@ export function useStoryCataloguePage(bookId: number) {
   const switchVersion = useMutation({
     mutationFn: (nextVersionId: number) => switchStoryVersion(bookId, nextVersionId),
     onSuccess: () => {
+      setChapterIndex(null)
       setShowVersions(false)
       showToast('已切换版本')
       void queryClient.invalidateQueries({ queryKey: ['story'] })
@@ -82,6 +85,8 @@ export function useStoryCataloguePage(bookId: number) {
 
   const pathDetail = pathQuery.data
   const serverResumePageId = useMemo(() => {
+    if (pathDetail?.storyPath.hasProgress === false) return null
+    if (pathDetail?.storyPath.resumePageId) return pathDetail.storyPath.resumePageId
     const nodes = pathDetail?.pathNodes ?? []
     for (let i = nodes.length - 1; i >= 0; i -= 1) {
       if (nodes[i]?.pageId) return nodes[i].pageId
@@ -91,14 +96,9 @@ export function useStoryCataloguePage(bookId: number) {
 
   // 按钮文案可用设备进度兜底；进入故事时只把服务端有效进度作为显式 pageId，
   // 设备进度由正文页在 path 查询结束后兜底，避免抢在较晚返回的服务端进度之前。
-  const resumePageId = useMemo(() => {
-    if (serverResumePageId != null) return serverResumePageId
-    if (chapter?.chapterId) {
-      const saved = getSavedStoryProgress(chapter.chapterId, versionId)
-      if (saved != null) return saved
-    }
-    return null
-  }, [serverResumePageId, chapter?.chapterId, versionId])
+  const resumePageId = pathDetail?.storyPath.hasProgress === false || !chapter?.chapterId
+    ? null
+    : serverResumePageId ?? getSavedStoryProgress(chapter.chapterId, versionId)
 
   const completed = Boolean(
     pathDetail?.storyPath.isComplete || runStateQuery.data?.isEnded,

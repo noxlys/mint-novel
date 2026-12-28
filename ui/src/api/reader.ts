@@ -1,4 +1,5 @@
 import { request } from './client'
+import { canOpenChapter } from './chapters'
 import type { WordMean } from './words'
 
 export interface ArticleWord {
@@ -67,6 +68,7 @@ export interface ArticleDetail {
   isInBookshelf: boolean
   userStarWords: string[]
   problems: ArticleProblem[]
+  savedAnswers?: Record<number, number>
 }
 
 export interface WordDictResult {
@@ -169,7 +171,7 @@ export async function getArticleData(params: {
           chapterNum: num(c.chapter_num),
           chapterTitle: str(c.chapter_title),
           chapterTitleCn: str(c.chapter_title_cn),
-          isOnline: Boolean(c.is_online),
+          isOnline: canOpenChapter(rawBook, c),
         })),
       }
     : null
@@ -181,6 +183,14 @@ export async function getArticleData(params: {
   const problems = parseProblems(raw.problem_info)
 
   const readInfo = (raw.user_read_info ?? {}) as Raw
+  const savedAnswers: Record<number, number> = {}
+  if (Array.isArray(readInfo.user_answers)) {
+    for (const row of readInfo.user_answers) {
+      const problem = problems[num(row?.problem_index, -1)]
+      const choice = num(row?.problem_answer, -1)
+      if (problem?.options[choice]) savedAnswers[problem.id] = choice
+    }
+  }
 
   return {
     articleId: num(raw.id, params.article_id),
@@ -198,6 +208,7 @@ export async function getArticleData(params: {
     isInBookshelf: Boolean(raw.is_in_bookshelf),
     userStarWords,
     problems,
+    ...(Object.keys(savedAnswers).length ? { savedAnswers } : {}),
   }
 }
 
@@ -251,30 +262,37 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, '\n').replace(/\n+/g, '\n').trim()
 }
 
+function mapNote(n: Raw): NoteItem {
+  return {
+    id: num(n.id ?? n.cid),
+    articleId: num(n.article_id),
+    sentenceId: str(n.sentence_id),
+    content: str(n.content),
+    createdAt: str(n.created_at),
+  }
+}
+
 export function getNotes(articleId: number): Promise<NoteItem[]> {
   return request<Raw[]>('get_notes', {
     query: { article_id: articleId },
-  }).then((list) =>
-    (list ?? []).map((n) => ({
-      id: num(n.id ?? n.cid),
-      articleId: num(n.article_id),
-      sentenceId: str(n.sentence_id),
-      content: str(n.content),
-      createdAt: str(n.created_at),
-    })),
-  )
+  }).then((list) => (list ?? []).map(mapNote))
 }
 
-export function getMyNotes(): Promise<NoteItem[]> {
-  return request<Raw[]>('get_my_notes').then((list) =>
-    (list ?? []).map((n) => ({
-      id: num(n.id ?? n.cid),
-      articleId: num(n.article_id),
-      sentenceId: str(n.sentence_id),
-      content: str(n.content),
-      createdAt: str(n.created_at),
-    })),
-  )
+export async function getMyNotes(): Promise<NoteItem[]> {
+  const notes = new Map<number, NoteItem>()
+  let cursor: number | undefined
+  for (;;) {
+    const data = await request<Raw[] | { user_comments: Raw[]; page_over: boolean }>('get_my_notes', {
+      query: { page_size: 100, last_comment_id: cursor },
+    })
+    if (Array.isArray(data)) return data.map(mapNote)
+    const items = (data?.user_comments ?? []).map(mapNote)
+    for (const item of items) notes.set(item.id, item)
+    const next = items[items.length - 1]?.id
+    if (data?.page_over !== false || !next || next < 0 || (cursor !== undefined && next >= cursor)) break
+    cursor = next
+  }
+  return [...notes.values()]
 }
 
 export function addNote(input: {
@@ -293,10 +311,16 @@ export function delNote(id: number): Promise<void> {
   }).then(() => undefined)
 }
 
+export function recordLookup(articleId: number, word: string): Promise<void> {
+  return request('submit_query_word', {
+    method: 'POST', body: { article_id: articleId, word },
+  }).then(() => undefined)
+}
+
 export function updateReadingTime(articleId: number, seconds: number): Promise<void> {
   return request<unknown>('update_reading_time', {
     method: 'POST',
-    body: { article_id: articleId, reading_time: seconds },
+    body: { article_id: articleId, reading_time: seconds * 1000 },
   }).then(() => undefined)
 }
 

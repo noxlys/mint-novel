@@ -51,7 +51,7 @@ function makeContent(paragraphs, startId) {
   return { content: { id: null, text: null, paragraphs: out }, nextId: id };
 }
 
-function buildBooks() {
+function buildBooks({ includeQuiz = false } = {}) {
   const books = [
     {
       id: 101,
@@ -73,6 +73,16 @@ function buildBooks() {
           chapter: 1,
           title: 'The Gift of the Magi',
           title_cn: '麦琪的礼物',
+          questions: [
+            {
+              id: 41, question: { en: 'How much money did Della have?' },
+              options: [{ text: '$1.87' }, { text: '$3.00' }], answer: [0],
+            },
+            {
+              id: 72, question: { en: 'What did Della want to buy?' },
+              options: [{ text: 'A new coat' }, { text: 'A present for Jim' }], answer: [1],
+            },
+          ],
           paragraphs: [
             [
               { text: 'One dollar and eighty-seven cents. That was all.', translate: '一块八毛七分钱。这就是全部了。' },
@@ -242,7 +252,7 @@ function buildBooks() {
   const articles = [];
   for (const book of books) {
     for (const ch of book.chapters) {
-      const { content, nextId } = makeContent(ch.paragraphs, ch.article_id * 1000);
+      const { content } = makeContent(ch.paragraphs, ch.article_id * 1000);
       const article = {
         id: ch.article_id,
         grade: book.grade,
@@ -273,7 +283,7 @@ function buildBooks() {
         user_read_info: { is_done: 0, first_done_at: null, last_read_at: null, result: '', user_answers: null },
         favor_count: 1,
         is_user_favored: 0,
-        problem_info: null,
+        problem_info: includeQuiz && ch.questions ? { content: { questions: ch.questions } } : null,
         summary_info: null,
         _cards: ch.cards || [],
       };
@@ -283,7 +293,7 @@ function buildBooks() {
   return { books, articles };
 }
 
-function buildStory() {
+function buildStory({ legacy = false } = {}) {
   const lessonId = 26928;
   const p1 = 42725;
   const p2 = 42726;
@@ -430,6 +440,74 @@ function buildStory() {
     summary_info: null,
     _cards: [],
   };
+  // Keep an exact copy of the original seed available so startup can upgrade
+  // only untouched demo content, even if another book also uses ID 201.
+  if (legacy) return { article };
+
+  const alternate = 42728;
+  const option = (text, translate, pageId, startId, flashes) => ({
+    content: mkContent([[{ text, translate }]], startId),
+    nextPage: pageId, nextPageItems: [lessonId, pageId], audios: [], optionConditionList: [],
+    capacityList: [{ capacityId: 'flashes', capacityValue: flashes }],
+  });
+  page2.items.push({
+    id: 100004, comName: 'dialogueBranchCom', type: 3,
+    componentBgImg: '/h5/static/bg/story.svg',
+    selectData: {
+      stemContent: mkContent([[{
+        text: 'Three short flashes came from the dark sea. How should the keeper answer?',
+        translate: '漆黑的海面上闪了三下。守灯人该怎么回应？',
+      }]], 7300000),
+      options: [
+        option('Keep the light steady, as the letter asked.', '遵守信里的约定，让灯一直亮着。', p3, 7400000, 0),
+        option('Send three flashes back.', '也闪三次，回应海上的信号。', alternate, 7500000, 3),
+      ],
+    },
+  });
+  article.sku_lesson_id = lessonId;
+  article.sku_chapter_attrs = {
+    capacityInformation: { capacitys: [{
+      id: 'flashes', label: '闪光次数', labelEn: 'Flashes', defaultNumer: 0, capacityMode: 'person',
+      description: '守灯人用灯光回应海上信号的次数。',
+    }] },
+    taskInformation: { tasks: [{
+      id: 6102, name: 'Keep the Promise', description: '遵守旧信里的约定，让灯光保持常亮。',
+      startTrigger: { pageId: p2, componentId: 100002, triggerType: 'enterComponent' },
+      endTrigger: { endList: [{ pageId: p2, componentId: 100004, triggerType: 'clickNext' }] },
+      activeValues: [{ categoryId: 'flashes' }],
+      judgements: {
+        success: { groups: [{ conditions: [{ categoryId: 'flashes', operator: 'eq', value: 0 }] }] },
+        failure: { groups: [{ conditions: [{ categoryId: 'flashes', operator: 'gt', value: 0 }] }] },
+      },
+      result: { page: { pageId: p3 } }, failureResult: { page: { pageId: alternate } },
+    }] },
+  };
+  article.article_info.cultureCards = [{
+    id: 6101,
+    cardBody: {
+      title: '海上的暗号', enTitle: 'A signal at sea', subTitle: 'keep the light steady',
+      bodyText: '信里说的 steady 是“稳定不变的”。守灯人要在两种信号之间做选择。常亮的灯遵守了旧约，三次闪光则回答了今夜的来信。',
+      shadeImgs: [{ url: '/h5/static/bg/story.svg' }], landmarkImgs: [],
+    },
+  }];
+  article.article_info.pages.push({
+    ...page3, id: alternate, seqNo: 4, name: '海上的回信',
+    items: [{
+      ...page3.items[0], id: 100005, titleCn: '海上的回信',
+      contentCn: '灯光闪了三下。雾里传来一声汽笛，旅人把信翻了过来。背面写着那艘船的名字，和今天的日期。',
+    }],
+  });
+  article.article_info.graphMap.nodes.push({ id: alternate, lessonId, pageIsChapterStartPoint: false });
+  article.article_info.graphMap.edges.push({
+    source: p2, target: alternate, sourceLessonId: lessonId, targetLessonId: lessonId, type: 'pageToPage',
+  });
+  const choice = page2.items[1].selectData;
+  const texts = [
+    ...page1.items[0].dialogueData.dialogueOptions.map((item) => item.content),
+    page2.items[0].asideData.content, choice.stemContent, ...choice.options.map((item) => item.content),
+  ];
+  article.words_count = texts.flatMap((text) => text.paragraphs).flatMap((p) => p.sentences)
+    .reduce((count, sentence) => count + sentence.words.filter((word) => word.type === 0).length, 0);
   return { article };
 }
 

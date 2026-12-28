@@ -83,3 +83,49 @@
 .switchOn::after {
   transform: translateX(18px);
 }
+
+.sync {
+  padding: 12px 0 2px;
+  line-height: 1.6;
+}
+
+.sync button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sync button:disabled {
+  opacity: 0.48;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.sync input,
+.pairCode {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font: 16px/1.5 monospace;
+  text-align: center;
+}
+
+.pairCode {
+  user-select: text;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}

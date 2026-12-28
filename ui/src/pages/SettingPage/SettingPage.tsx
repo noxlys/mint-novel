@@ -4,6 +4,7 @@ import Skeleton from '../../components/Skeleton/Skeleton'
 import Toast from '../../components/Toast/Toast'
 import styles from './SettingPage.module.css'
 import { useSettingPage } from './useSettingPage'
+import DeviceSync from './DeviceSync'
 
 export default function SettingPage() {
   const {
@@ -56,6 +57,8 @@ export default function SettingPage() {
           </div>
         </div>
       </section>
+
+      <DeviceSync />
 
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>云端设置</h2>

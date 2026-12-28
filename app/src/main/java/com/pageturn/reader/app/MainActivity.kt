@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        appGraph.prefs.resolveApiBase(intent.getStringExtra("api_base"))
+        appGraph.resolveApiBase(intent.getStringExtra("api_base"))
         val hash = intent.getStringExtra("start_hash")
         if (!hash.isNullOrBlank()) {
             deepLinkToken++
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         val graph = appGraph
-        graph.prefs.resolveApiBase(intent?.getStringExtra("api_base"))
+        graph.resolveApiBase(intent?.getStringExtra("api_base"))
         startHashState = intent?.getStringExtra("start_hash")
         if (savedInstanceState != null) {
             deepLinkToken = savedInstanceState.getInt("deep_link_token", 0)

@@ -1,6 +1,7 @@
 package com.pageturn.reader.feature.story
 
 import com.pageturn.reader.core.network.jsLong
+import com.pageturn.reader.data.model.ChapterBrief
 import com.pageturn.reader.data.model.StoryArticle
 import com.pageturn.reader.data.model.StoryCrossChapter
 import com.pageturn.reader.data.model.StoryItem
@@ -56,6 +57,12 @@ object StoryEngine {
     private const val SOURCE_PAGE_NEXT = "PAGE_NEXT"
     private const val SOURCE_OPTION_SELECT = "OPTION_SELECT"
 
+    fun catalogueIndex(chapters: List<ChapterBrief>, selected: Int?, resumeArticleId: Long?): Int {
+        if (chapters.isEmpty()) return 0
+        if (selected != null) return selected.coerceIn(chapters.indices)
+        return chapters.indexOfFirst { it.chapterId == resumeArticleId }.coerceAtLeast(0)
+    }
+
     fun findNextPage(article: StoryArticle, pageId: Long): NextPage? {
         val sameLesson = article.edges.firstOrNull { it.source == pageId && it.sourceLessonId == it.targetLessonId }
         if (sameLesson != null) return NextPage(pageId = sameLesson.target)
@@ -73,6 +80,9 @@ object StoryEngine {
         localPageId: Long? = null,
     ): Long? {
         fun exists(id: Long) = article.pages.any { it.id == id }
+        // An authoritative PostgreSQL cursor also covers a fresh replay or
+        // a jump into a different chapter, which can have zero path nodes.
+        path?.storyPath?.resumePageId?.takeIf(::exists)?.let { return it }
         // 1. 显式 pageId
         if (pageIdParam != null && exists(pageIdParam)) return pageIdParam
         // 2. 服务端有效进度（pathNodes 中最后一个有效页）

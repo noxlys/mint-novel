@@ -37,6 +37,13 @@ class ReaderApi(private val client: ApiClient) {
         return mapWordDict(raw, word)
     }
 
+    suspend fun recordLookup(articleId: Long, word: String) {
+        client.request("submit_query_word", body = buildJsonObject {
+            put("article_id", articleId)
+            put("word", word)
+        })
+    }
+
     suspend fun getArticleData(articleId: Long, bookId: Long = 0L): ArticleDetail? {
         val query = linkedMapOf<String, Any?>("article_id" to articleId)
         if (bookId != 0L) query["book_id"] = bookId
@@ -61,7 +68,7 @@ class ReaderApi(private val client: ApiClient) {
                         chapterNum = c["chapter_num"].strictLong(),
                         chapterTitle = c["chapter_title"].strictString(),
                         chapterTitleCn = c["chapter_title_cn"].strictString(),
-                        isOnline = c["is_online"].jsBoolean(),
+                        isOnline = b.canOpenChapter(c),
                     )
                 } ?: emptyList(),
             )
@@ -74,6 +81,15 @@ class ReaderApi(private val client: ApiClient) {
 
         val problems = parseProblems(raw["problem_info"])
         val readInfo = (raw["user_read_info"] as? JsonObject) ?: JsonObject(emptyMap())
+        val answers = (readInfo["user_answers"] as? JsonArray)?.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val index = row["problem_index"].strictLong(-1)
+            if (index !in 0L until problems.size.toLong()) return@mapNotNull null
+            val problem = problems[index.toInt()]
+            val choice = row["problem_answer"].strictLong(-1)
+            if (choice !in 0L until problem.options.size.toLong()) return@mapNotNull null
+            problem.id to choice.toInt()
+        }?.toMap()
 
         return ArticleDetail(
             articleId = raw["id"].strictNumberOrNull()?.toLong() ?: articleId,
@@ -92,6 +108,7 @@ class ReaderApi(private val client: ApiClient) {
             isInBookshelf = raw["is_in_bookshelf"].jsBoolean(),
             userStarWords = userStarWords,
             problems = problems,
+            savedAnswers = answers?.takeIf { it.isNotEmpty() },
         )
     }
 
@@ -120,11 +137,24 @@ class ReaderApi(private val client: ApiClient) {
     }
 
     suspend fun getMyNotes(): List<NoteItem> {
-        val list = client.request("get_my_notes") as? JsonArray ?: return emptyList()
-        return list.mapNotNull { element ->
-            val n = element as? JsonObject ?: return@mapNotNull null
-            mapNote(n)
-        }
+        val notes = linkedMapOf<Long, NoteItem>()
+        var cursor: Long? = null
+        do {
+            val data = client.request(
+                "get_my_notes",
+                query = mapOf("page_size" to 100, "last_comment_id" to cursor),
+            )
+            // SQLite returns one array. PostgreSQL returns descending pages.
+            val page = data as? JsonObject
+            val rows = data as? JsonArray ?: page?.get("user_comments") as? JsonArray ?: break
+            val items = rows.mapNotNull { (it as? JsonObject)?.let(::mapNote) }
+            items.forEach { notes.putIfAbsent(it.id, it) }
+            if (page?.get("page_over") != JsonPrimitive(false)) break
+            val next = items.lastOrNull()?.id ?: break
+            if (next <= 0 || (cursor != null && next >= cursor)) break
+            cursor = next
+        } while (true)
+        return notes.values.toList()
     }
 
     suspend fun addNote(articleId: Long, sentenceId: String?, content: String) {
@@ -154,7 +184,7 @@ class ReaderApi(private val client: ApiClient) {
             action = "update_reading_time",
             body = buildJsonObject {
                 put("article_id", articleId)
-                put("reading_time", seconds)
+                put("reading_time", Math.multiplyExact(seconds, 1_000L))
             },
         )
     }

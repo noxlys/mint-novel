@@ -1,0 +1,6 @@
+[
+  "is_in_bookshelf", "is_read_done", "is_read_over", "is_user_favored",
+  "last_read_article_id", "last_read_time", "read_chapter_count",
+  "read_done_article_ids", "read_info", "read_percent",
+  "user_buy_types", "user_read_info", "user_read_percent", "user_star_words"
+]

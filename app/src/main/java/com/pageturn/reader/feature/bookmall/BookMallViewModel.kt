@@ -51,6 +51,8 @@ class BookMallViewModel(
 
     fun retryBooks() = cache.invalidate(listOf("book-mall", "books"))
 
+    fun retryPackages() = cache.invalidate(listOf("book-mall", "packages"))
+
     companion object {
         private const val KEY_TAG = "book_mall_selected_tag"
     }

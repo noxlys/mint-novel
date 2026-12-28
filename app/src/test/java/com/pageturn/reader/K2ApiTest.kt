@@ -78,6 +78,17 @@ class K2ApiTest {
     }
 
     @Test
+    fun repeatedNoteCursorStopsWithoutDuplicateItems() = runBlocking {
+        val (client, captured) = capturedApi(
+            """{"code":1,"data":{"page_over":false,"user_comments":[{"cid":9,"article_id":1,"content":"hello"}]}}""",
+        )
+        val notes = ReaderApi(client).getMyNotes()
+        assertEquals("hello", notes.single().content)
+        assertEquals(2, captured.size)
+        assertEquals("9", captured.last().url.queryParameter("last_comment_id"))
+    }
+
+    @Test
     fun readerWriteEndpointsSendExpectedShape() = runBlocking {
         val (client, captured) = capturedApi()
         val api = ReaderApi(client)
@@ -105,7 +116,7 @@ class K2ApiTest {
 
         val timeBody = bodyJson(captured[3])
         assertEquals(1005, timeBody["article_id"]?.jsonPrimitive?.int)
-        assertEquals(30, timeBody["reading_time"]?.jsonPrimitive?.int)
+        assertEquals(30_000, timeBody["reading_time"]?.jsonPrimitive?.int)
 
         val answers = bodyJson(captured[4])["answers"]!!.jsonArray
         assertEquals(2, answers.size)

@@ -6,6 +6,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.Collections
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /** androidTest 用的极简本地 HTTP 后端：按 action 返回 ui/src/api/__fixtures__ 里的 fixture。 */
 class TestBackendServer(
@@ -13,9 +14,13 @@ class TestBackendServer(
     initialStarWords: List<String> = emptyList(),
 ) {
     private val server = ServerSocket(0)
-    private val starWords = Collections.synchronizedList(initialStarWords.toMutableList())
+    val issued = java.util.concurrent.atomic.AtomicInteger()
+    val authenticatedStatus = java.util.concurrent.atomic.AtomicInteger()
+    private val starWords = initialStarWords.associateWithTo(linkedMapOf()) { "{}" }
     @Volatile private var inShelf = false
     @Volatile var failBookInfo = false
+    @Volatile var failArticleSearch = false
+    @Volatile var pagedLibrary = false
     @Volatile var persistStoryProgress = true
     private val recordedPages = Collections.synchronizedList(mutableListOf<Long>())
 
@@ -24,7 +29,7 @@ class TestBackendServer(
 
     fun seedStarWords(words: List<String>) {
         synchronized(starWords) {
-            words.forEach { if (it !in starWords) starWords.add(it) }
+            words.forEach { starWords.putIfAbsent(it, "{}") }
         }
     }
     val port: Int get() = server.localPort
@@ -55,7 +60,7 @@ class TestBackendServer(
     private fun handle(socket: Socket) {
         try {
             socket.use { s ->
-                val input = s.getInputStream()
+                val input = s.getInputStream().buffered()
                 val headerOut = ByteArrayOutputStream()
                 var matched = 0
                 while (true) {
@@ -95,14 +100,25 @@ class TestBackendServer(
                 val path = fullPath.substringBefore('?')
                 val query = fullPath.substringAfter('?', "")
                 val action = path.removePrefix("/api/ireading/new_reading/")
-                val failedInfo = action == "get_book_info" && failBookInfo
-                val response = if (failedInfo) {
+                if (action == "reader/session") issued.incrementAndGet()
+                val authorized = lines.any { it.equals("Authorization: Bearer ${"T".repeat(43)}", true) }
+                val denied = (action == "reader/status" || action == "reader/pair") && !authorized
+                if (action == "reader/status" && authorized) authenticatedStatus.incrementAndGet()
+                val failed = (action == "get_book_info" && failBookInfo) ||
+                    (action == "get_all_articles" && failArticleSearch)
+                val response = if (denied) {
+                    """{"code":401,"message":"missing device","data":null}"""
+                } else if (failed) {
                     """{"code":503,"message":"unavailable","data":null}"""
                 } else {
                     route(action, query, method, body)
                 }
                 val bytes = response.toByteArray(Charsets.UTF_8)
-                val statusLine = if (failedInfo) "HTTP/1.1 503 Service Unavailable" else "HTTP/1.1 200 OK"
+                val statusLine = when {
+                    denied -> "HTTP/1.1 401 Unauthorized"
+                    failed -> "HTTP/1.1 503 Service Unavailable"
+                    else -> "HTTP/1.1 200 OK"
+                }
                 val out = s.getOutputStream()
                 out.write(
                     ("$statusLine\r\n" +
@@ -119,6 +135,9 @@ class TestBackendServer(
 
     private fun route(action: String, query: String, method: String, body: String): String {
         return when (action) {
+            "reader/session" -> """{"code":1,"data":{"readerId":10,"token":"${"T".repeat(43)}"}}"""
+            "reader/status" -> """{"code":1,"data":{"readerId":10,"devices":1}}"""
+            "reader/pair" -> """{"code":1,"data":{"code":"32FA1345CDAB7800","expiresIn":300}}"""
             "home/today_commend" -> fixture("home__today_commend.json")
             "home/hot_read_books" -> fixture("home__hot_read_books.json")
             "home/daily_quote" -> fixture("home__daily_quote.json")
@@ -130,28 +149,30 @@ class TestBackendServer(
             }
             "get_knowledge_cards" -> fixture("get_knowledge_cards__article_id-1005.json")
             "get_notes" -> fixture("get_notes__article_id-1005.json")
-            "query_word_dict" -> fixture("query_word_dict__word-gift.json")
+            "query_word_dict" -> if (query.split('&').contains("word=crow")) {
+                """{"code":1,"data":{"origin_word":"crow","is_valid":1,"ukPhonetic":{"accent":"/krəʊ/"},
+                    "mean_info":[{"type":"n. ","means":"乌鸦"},{"type":"v. ","means":"啼叫"}]}}"""
+            } else {
+                fixture("query_word_dict__word-gift.json")
+            }
             "add_star_word" -> {
-                val word = Regex("\"word\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1) ?: "gift"
+                val request = JSONObject(body)
                 synchronized(starWords) {
-                    if (word !in starWords) starWords.add(word)
+                    starWords[request.getString("word")] = request.getString("word_attr")
                 }
                 success()
             }
             "star_words" -> {
                 val list = synchronized(starWords) { starWords.toList() }
-                val attr = "{\"phonetic\":\"/ɡɪft/\",\"means\":[{\"type\":\"n.\",\"means\":\"礼物\"}]}"
-                val escaped = attr.replace("\\", "\\\\").replace("\"", "\\\"")
-                val items = list.mapIndexed { index, word ->
-                    "{\"id\":${index + 1},\"word\":\"$word\",\"word_attr\":\"$escaped\",\"sentence\":\"\",\"translate\":\"\",\"created_at\":\"\"}"
+                val items = list.mapIndexed { index, (word, attr) ->
+                    JSONObject().put("id", index + 1).put("word", word).put("word_attr", attr)
                 }.joinToString(",")
                 """{"code":1,"message":"success","data":{"star_words_count":${list.size},"new_star_words_count":0,"statistic_overall":{"learned":0,"learning":0,"not_learned":${list.size}},"statistic_by_exam":[],"star_words_list":[$items]}}"""
             }
             "batch_del_star_words" -> {
-                val raw = Regex("\"words\"\\s*:\\s*\\[([^\\]]*)\\]").find(body)?.groupValues?.get(1) ?: ""
-                val removed = Regex("\"([^\"]+)\"").findAll(raw).map { it.groupValues[1] }.toSet()
+                val removed = JSONObject(body).getJSONArray("words")
                 synchronized(starWords) {
-                    if (removed.isEmpty()) starWords.clear() else starWords.removeAll { it in removed }
+                    for (index in 0 until removed.length()) starWords.remove(removed.getString(index))
                 }
                 success()
             }
@@ -185,7 +206,13 @@ class TestBackendServer(
                 synchronized(recordedPages) { recordedPages.clear() }
                 success()
             }
-            "get_book_info" -> if (query.contains("book_id=201")) {
+            "get_book_info" -> if (pagedLibrary && query.contains("book_id=101")) {
+                // The legacy service filtered out the missing chapters, but retained the source flags.
+                """{"code":1,"data":{"book_id":101,"name":"Stars","name_cn":"第二页读本","readable":true,
+                    "buy_status":1,"chapter_count":7,"chapter_simple_info":[
+                      {"chapter_id":1005,"chapter_num":1,"chapter_title_cn":"本地章节","is_online":0}
+                    ]}}"""
+            } else if (query.contains("book_id=201")) {
                 """{"code":1,"message":"success","data":{"book_id":201,"name":"The Lantern Keeper","name_cn":"守灯人","author":"原创","reading_mode":1,"chapter_count":1,"intro":"互动故事","cover_img":"/static/cover/201.svg","chapter_simple_info":[{"chapter_id":3001,"chapter_num":1,"chapter_title":"Chapter 1","chapter_title_cn":"守灯人","is_online":1,"words_count":51}]}}"""
             } else {
                 fixture("get_book_info__book_id-101.json").let { raw ->
@@ -209,8 +236,18 @@ class TestBackendServer(
             "get_settings" -> fixture("get_settings.json")
             "get_tags" -> fixture("get_tags.json")
             "get_grades" -> fixture("get_grades.json")
-            "get_book_packages" -> fixture("get_book_packages.json")
-            "get_books" -> fixture("get_books.json")
+            "get_book_packages" -> when {
+                !pagedLibrary -> fixture("get_book_packages.json")
+                query.split('&').contains("page=2") ->
+                    """{"code":1,"data":{"page_items":[{"pack_id":12,"name":"第二页精选","book_count":1}],"page_over":true}}"""
+                else -> """{"code":1,"data":{"page_items":[{"pack_id":11,"name":"首页精选","book_count":1}],"page_over":false}}"""
+            }
+            "get_books" -> when {
+                !pagedLibrary -> fixture("get_books.json")
+                query.split('&').contains("last_book_id=102") ->
+                    """{"code":1,"data":{"page_items":[{"book_id":101,"name_cn":"第二页读本","name":"Stars","tags":["astronomy"]}],"page_over":true}}"""
+                else -> """{"code":1,"data":{"page_items":[{"book_id":102,"name_cn":"首页读本","name":"Rivers","tags":["nature"]}],"page_over":false}}"""
+            }
             "get_all_articles" -> fixture("get_all_articles.json")
             else -> success()
         }

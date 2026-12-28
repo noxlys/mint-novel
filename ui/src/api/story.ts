@@ -1,4 +1,5 @@
 import { request } from './client'
+import { canOpenChapter, catalogChapterCount } from './chapters'
 import { mapParagraphs } from './reader'
 import type { ArticleParagraph } from './reader'
 
@@ -110,13 +111,13 @@ export function getStoryBookDetail(bookId: number): Promise<StoryBookDetail | nu
       author: str(raw.author),
       coverImg: str(raw.cover_img, str(raw.thumbnail_img)) || `/static/cover/${bookId}.svg`,
       intro: str(raw.intro_detail, str(raw.intro)),
-      chapterCount: num(raw.chapter_count),
+      chapterCount: catalogChapterCount(raw),
       chapters: arr(raw.chapter_simple_info).map((c) => ({
         chapterId: num(c.chapter_id),
         chapterNum: num(c.chapter_num),
         chapterTitle: str(c.chapter_title),
         chapterTitleCn: str(c.chapter_title_cn),
-        isOnline: Boolean(c.is_online),
+        isOnline: canOpenChapter(raw, c),
       })),
     }
   })
@@ -126,6 +127,7 @@ export interface StoryVersion {
   versionId: number
   originVersion: boolean
   name: string
+  resumeArticleId?: number
 }
 
 export interface StoryVersions {
@@ -140,6 +142,7 @@ export function getStoryVersions(bookId: number): Promise<StoryVersions> {
       versionId: num(v.versionId, 1),
       originVersion: Boolean(v.originVersion),
       name: str(v.name, '默认版本'),
+      resumeArticleId: num(v.resumeArticleId) || undefined,
     }))
     return {
       versions,
@@ -156,7 +159,7 @@ export interface StoryPathNode {
 export interface StoryPathDetail {
   storyEntry: { targetPageId?: number } | null
   pathNodes: StoryPathNode[]
-  storyPath: { isComplete: boolean }
+  storyPath: { isComplete: boolean; resumePageId?: number; hasProgress?: boolean }
 }
 
 export function getStoryPathDetail(
@@ -169,14 +172,18 @@ export function getStoryPathDetail(
     const data = raw ?? {}
     const entry = (data.storyEntry ?? null) as Raw | null
     const pathNodes = arr(data.pathNodes).map((n) => {
-      const pageId = num(n.pageId, num(n.id))
+      const pageId = num(n.pageId ?? n.toPageId ?? n.fromPageId ?? n.id)
       return { ...n, pageId }
     })
     const storyPath = (data.storyPath ?? {}) as Raw
     return {
       storyEntry: entry && entry.targetPageId != null ? { targetPageId: num(entry.targetPageId) } : null,
       pathNodes,
-      storyPath: { isComplete: Boolean(storyPath.isComplete) },
+      storyPath: {
+        isComplete: Boolean(storyPath.isComplete),
+        resumePageId: num(storyPath.resumePageId) || undefined,
+        hasProgress: typeof storyPath.hasProgress === 'boolean' ? storyPath.hasProgress : undefined,
+      },
     }
   })
 }
@@ -251,11 +258,43 @@ export function replayStory(input: {
   toPageId?: number
   content?: string
   replayComponentId?: number
-}): Promise<void> {
-  return request<unknown>('interactive_story/replay', {
+  mode?: 'restart'
+}): Promise<number | undefined> {
+  return request<Raw>('interactive_story/replay', {
     method: 'POST',
     body: input,
-  }).then(() => undefined)
+  }).then((data) => {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.success === false) {
+      throw new Error('重玩未确认')
+    }
+    return num(data.versionId) || input.versionId
+  })
+}
+
+export async function advanceStory(input: {
+  articleId: number
+  bookId: number
+  versionId: number
+  fromPageId: number
+  option?: { componentId: number; index: number }
+}): Promise<{ nextArticleId: number; nextPageId: number | null } | null> {
+  const { option, ...source } = input
+  const data = await request<Raw>('interactive_story/record_node', {
+    method: 'POST',
+    body: {
+      ...source,
+      mode: 'advance',
+      ...(option ? { replayComponentId: option.componentId, content: String(option.index) } : {}),
+    },
+  })
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.success === false) {
+    throw new Error('进度未确认')
+  }
+  if (!('nextArticleId' in data) && !('nextPageId' in data)) return null // Legacy SQLite acknowledgment.
+  const nextArticleId = num(data.nextArticleId)
+  const nextPageId = data.nextPageId === null ? null : num(data.nextPageId)
+  if (nextArticleId <= 0 || (nextPageId !== null && nextPageId <= 0)) throw new Error('无效的故事进度')
+  return { nextArticleId, nextPageId }
 }
 
 export function recordStoryNode(input: Record<string, unknown>): Promise<void> {
@@ -389,6 +428,8 @@ function parseStoryItem(item: Raw, pageLessonId: number): StoryItem | null {
         if (targetLessonId && targetLessonId !== pageLessonId) {
           crossChapter = { targetLessonId, targetPageId }
           jumpToPageId = undefined
+        } else if (!jumpToPageId && targetPageId > 0) {
+          jumpToPageId = targetPageId
         }
       }
       return {

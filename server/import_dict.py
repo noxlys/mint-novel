@@ -83,9 +83,13 @@ def iter_phrases(obj):
 def load_ecdict(db, path):
     count = 0
     batch = []
-    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
-        reader = csv.DictReader(f)
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f, strict=True)
+        if not {"word", "translation"}.issubset(reader.fieldnames or []):
+            raise ValueError("ECDICT CSV requires word and translation columns")
         for row in reader:
+            if None in row or None in row.values():
+                raise ValueError(f"Malformed ECDICT row at line {reader.line_num}")
             word = (row.get("word") or "").strip()
             if not word:
                 continue
@@ -179,7 +183,8 @@ def main():
         if args.ecdict:
             db.execute("DELETE FROM dict")
             ecdict_count = load_ecdict(db, args.ecdict)
-            db.commit()
+            if not ecdict_count:
+                raise ValueError("ECDICT contains no translated words")
             print(f"[ecdict] processed {ecdict_count} entries", flush=True)
         word_count = phrase_count = 0
         if not args.skip_corpus:
@@ -217,8 +222,10 @@ def main():
                 put_corpus_entry(word, item["translate"], item.get("exams") or [])
             for phrase, translate in phrases.items():
                 put_corpus_entry(phrase, translate)
-            db.commit()
         total = db.execute("SELECT COUNT(*) FROM dict").fetchone()[0]
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
+            db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES ('dict_count',?)", (str(total),))
+        db.commit()
         db.execute("PRAGMA optimize")
         print(json.dumps({
             "database": str(db_path),

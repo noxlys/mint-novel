@@ -7,6 +7,7 @@ import {
   getKnowledgeCards,
   getNotes,
   queryWordDict,
+  recordLookup,
   submitArticleAnswer,
   submitArticleDone,
   updateReadingTime,
@@ -77,6 +78,7 @@ export function useReaderPage(articleId: number, bookId: number) {
       if (!sheet || sheet.type !== 'word') throw new Error('no word selected')
       return addStarWord({
         word: dict.word || sheet.word,
+        articleId,
         phonetic: dict.phonetic,
         means: dict.means,
         sentence: sheet.sentence,
@@ -89,6 +91,7 @@ export function useReaderPage(articleId: number, bookId: number) {
       showToast('已加入单词本')
       void queryClient.invalidateQueries({ queryKey: ['article', articleId] })
       void queryClient.invalidateQueries({ queryKey: ['words'] })
+      void queryClient.invalidateQueries({ queryKey: ['user', 'stat'] })
     },
     onError: () => showToast('加入单词本失败，请重试'),
   })
@@ -102,7 +105,8 @@ export function useReaderPage(articleId: number, bookId: number) {
       }),
     onSuccess: () => {
       showToast('笔记已保存')
-      void queryClient.invalidateQueries({ queryKey: ['notes', articleId] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['user', 'stat'] })
     },
     onError: () => showToast('保存笔记失败，请重试'),
   })
@@ -111,7 +115,8 @@ export function useReaderPage(articleId: number, bookId: number) {
     mutationFn: (id: number) => delNote(id),
     onSuccess: () => {
       showToast('笔记已删除')
-      void queryClient.invalidateQueries({ queryKey: ['notes', articleId] })
+      void queryClient.invalidateQueries({ queryKey: ['notes'] })
+      void queryClient.invalidateQueries({ queryKey: ['user', 'stat'] })
     },
     onError: () => showToast('删除笔记失败'),
   })
@@ -123,6 +128,9 @@ export function useReaderPage(articleId: number, bookId: number) {
       showToast('已完成阅读')
       void queryClient.invalidateQueries({ queryKey: ['article', articleId] })
       void queryClient.invalidateQueries({ queryKey: ['shelf'] })
+      void queryClient.invalidateQueries({ queryKey: ['read'] })
+      void queryClient.invalidateQueries({ queryKey: ['book', 'detail'] })
+      void queryClient.invalidateQueries({ queryKey: ['user'] })
     },
     onError: () => showToast('提交失败，请重试'),
   })
@@ -130,32 +138,47 @@ export function useReaderPage(articleId: number, bookId: number) {
   const submitAnswer = useMutation({
     mutationFn: (answers: { id: number; answer: number }[]) =>
       submitArticleAnswer({ article_id: articleId, answers }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['article', articleId] }) },
+    onError: () => showToast('提交失败，请重试'),
   })
 
-  // 阅读时长上报：每 30 秒、切到后台和离开页面时上报
+  // 只累计正文已加载且页面可见的时长。
+  const loadedId = article?.articleId
   useEffect(() => {
-    if (!articleId) return
-    let start = Date.now()
+    if (!loadedId || loadedId !== articleId) return
+    let start: number | null = document.hidden ? null : performance.now()
     const flush = () => {
-      const seconds = Math.round((Date.now() - start) / 1000)
-      start = Date.now()
+      if (start === null) return
+      const now = performance.now()
+      const seconds = Math.round((now - start) / 1000)
+      start = now
       if (seconds >= 3) {
-        void updateReadingTime(articleId, seconds).catch(() => undefined)
+        void updateReadingTime(articleId, seconds).then(() => {
+          void queryClient.invalidateQueries({ queryKey: ['read', 'books'] })
+          void queryClient.invalidateQueries({ queryKey: ['user'] })
+        }).catch(() => undefined)
       }
+    }
+    const pause = () => {
+      flush()
+      start = null
     }
     const timer = window.setInterval(flush, 30_000)
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush()
+      if (document.hidden) pause()
+      else start ??= performance.now()
     }
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', flush)
+    window.addEventListener('pagehide', pause)
+    window.addEventListener('pageshow', onVisibility)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', flush)
-      flush()
+      window.removeEventListener('pagehide', pause)
+      window.removeEventListener('pageshow', onVisibility)
+      pause()
     }
-  }, [articleId])
+  }, [articleId, loadedId, queryClient])
 
   const toggleSentence = useCallback((sentenceId: number) => {
     setExpandedSentences((prev) => {
@@ -168,9 +191,10 @@ export function useReaderPage(articleId: number, bookId: number) {
 
   const openWord = useCallback(
     (word: string, sentenceId: number, sentence: string, sentenceTranslate: string) => {
+      if (articleId > 0 && word.trim()) void recordLookup(articleId, word).catch(() => undefined)
       setSheet({ type: 'word', word, sentenceId, sentence, sentenceTranslate })
     },
-    [],
+    [articleId],
   )
   const openSettings = useCallback(() => setSheet({ type: 'settings' }), [])
   const openNotes = useCallback(

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pageturn.reader.BuildConfig
 import com.pageturn.reader.R
 import com.pageturn.reader.app.LocalAppGraph
 import com.pageturn.reader.core.query.QueryState
@@ -104,6 +105,11 @@ fun SettingScreen(
                     }
                 }
 
+                DeviceSync { content ->
+                    SectionLabel("设备同步")
+                    SettingsCard(content)
+                }
+
                 SectionLabel("云端设置")
                 when (val state = settingsState) {
                     QueryState.Loading -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -154,7 +160,8 @@ fun SettingScreen(
                         )
                     }
                     SettingRowItem(label = "应用名称", desc = null, showDivider = false) {
-                        Text(text = stringResource(R.string.app_name), color = Tokens.TextMuted, fontSize = 12.sp)
+                        val label = if (BuildConfig.READER_PREVIEW) R.string.app_name_preview else R.string.app_name
+                        Text(text = stringResource(label), color = Tokens.TextMuted, fontSize = 12.sp)
                     }
                 }
             }

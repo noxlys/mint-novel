@@ -76,6 +76,7 @@ data class ArticleDetail(
     val isInBookshelf: Boolean,
     val userStarWords: List<String>,
     val problems: List<ArticleProblem>,
+    val savedAnswers: Map<Long, Int>? = null,
 )
 
 @Serializable

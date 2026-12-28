@@ -129,7 +129,9 @@ class CoreTest {
     @Test
     fun onlineWriteGuardBlocksOnlyDebugWritesToProd() {
         assertTrue(OnlineWriteGuard.shouldBlock("http://193.112.22.24:8787", true, true))
-        assertTrue(!OnlineWriteGuard.shouldBlock("http://193.112.22.24:8787", false, true))
+        assertTrue(OnlineWriteGuard.shouldBlock("http://193.112.22.24:8787", false, true))
+        assertTrue(OnlineWriteGuard.shouldBlock(OnlineWriteGuard.PRODUCTION_BASE, true, true))
+        assertTrue(!OnlineWriteGuard.shouldBlock(OnlineWriteGuard.PRODUCTION_BASE, true, true, authenticated = true))
         assertTrue(!OnlineWriteGuard.shouldBlock("http://193.112.22.24:8787", true, false))
         assertTrue(!OnlineWriteGuard.shouldBlock("http://10.0.2.2:8787", true, true))
     }
@@ -228,6 +230,28 @@ class CoreTest {
         runCurrent()
         assertTrue("应该收到刷新后的 v2，实际：$seen", seen.contains("v2"))
         assertEquals(2, calls)
+        job.cancel()
+    }
+
+    @Test
+    fun backendChangeDoesNotExposeCachedDataIfTheNewServerIsOffline() = runTest {
+        val cache = testCache(this)
+        var value: String? = "old server"
+        val seen = mutableListOf<QueryState<String>>()
+        val job = launch {
+            cache.observe(listOf("notes")) { value ?: error("offline") }.collect { seen += it }
+        }
+        runCurrent()
+        assertEquals("old server", (seen.last() as QueryState.Success).data)
+        value = null
+        cache.invalidate(emptyList(), discardData = true)
+        runCurrent()
+        val failed = seen.last()
+        assertTrue(failed is QueryState.Error && failed.data == null)
+        value = "new server"
+        cache.invalidate(listOf("notes"))
+        runCurrent()
+        assertEquals("new server", (seen.last() as QueryState.Success).data)
         job.cancel()
     }
 

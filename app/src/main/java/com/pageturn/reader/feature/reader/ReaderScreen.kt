@@ -1,5 +1,6 @@
 package com.pageturn.reader.feature.reader
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -149,17 +150,21 @@ private fun paletteFor(dark: Boolean): ReaderPalette = if (dark) {
     )
 }
 
-private class ReadingTimer(private val onReport: (Long) -> Unit) {
+internal class ReadingTimer(
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val onReport: (Long) -> Unit,
+) {
     private var start: Long? = null
 
     fun resume() {
-        if (start == null) start = System.currentTimeMillis()
+        if (start == null) start = clock()
     }
 
     fun flush() {
         val started = start ?: return
-        val seconds = ((System.currentTimeMillis() - started) / 1000.0).roundToLong()
-        start = System.currentTimeMillis()
+        val now = clock()
+        val seconds = ((now - started) / 1000.0).roundToLong()
+        start = now
         if (seconds >= 3) onReport(seconds)
     }
 
@@ -213,12 +218,19 @@ fun ReaderScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    val timer = remember(articleId) { ReadingTimer { seconds -> vm.reportReadingTime(seconds) } }
-    DisposableEffect(lifecycleOwner, timer) {
+    val service = graph.prefs.apiBase()
+    val timer = remember(articleId, service) {
+        ReadingTimer { seconds ->
+            // Disposing a screen after a debug server switch must not credit the new reader.
+            if (service == graph.prefs.apiBase()) vm.reportReadingTime(seconds)
+        }
+    }
+    DisposableEffect(lifecycleOwner, timer, article?.articleId) {
+        if (article == null) return@DisposableEffect onDispose {}
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> timer.resume()
-                Lifecycle.Event.ON_STOP -> timer.pause()
+                Lifecycle.Event.ON_PAUSE -> timer.pause()
                 else -> {}
             }
         }

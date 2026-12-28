@@ -3,6 +3,7 @@ package com.pageturn.reader
 import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.model.ArticleParagraph
 import com.pageturn.reader.data.model.ArticleSentence
+import com.pageturn.reader.data.model.ChapterBrief
 import com.pageturn.reader.data.model.StoryArticle
 import com.pageturn.reader.data.model.StoryCrossChapter
 import com.pageturn.reader.data.model.StoryDialogue
@@ -52,6 +53,15 @@ class StoryEngineTest {
 
     private fun fixtureArticle(): StoryArticle = runBlocking {
         StoryApi(TestFixtures.apiClient("get_article_data__article_id-3001.json", "get_article_data")).getStoryArticle(3001)!!
+    }
+
+    @Test
+    fun catalogueDefaultsToSavedChapterUntilTheReaderChoosesAnother() {
+        val chapters = listOf(8101L, 8102L).map { ChapterBrief(it, 1, "", "", true) }
+        assertEquals(1, StoryEngine.catalogueIndex(chapters, null, 8102L))
+        assertEquals(0, StoryEngine.catalogueIndex(chapters, 0, 8102L))
+        assertEquals(0, StoryEngine.catalogueIndex(chapters, null, 9999L))
+        assertEquals(0, StoryEngine.catalogueIndex(emptyList(), 1, 8102L))
     }
 
     @Test

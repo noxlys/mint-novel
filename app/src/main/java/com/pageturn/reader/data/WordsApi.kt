@@ -53,6 +53,7 @@ class WordsApi(private val client: ApiClient) {
         means: List<WordMean> = emptyList(),
         sentence: String = "",
         translate: String = "",
+        articleId: Long? = null,
     ) {
         val wordAttr = buildJsonObject {
             put("phonetic", phonetic)
@@ -74,6 +75,7 @@ class WordsApi(private val client: ApiClient) {
             action = "add_star_word",
             body = buildJsonObject {
                 put("word", word)
+                articleId?.let { put("article_id", it) }
                 put("word_attr", ApiJson.encodeToString(JsonElement.serializer(), wordAttr))
                 put("sentence", sentence)
                 put("translate", translate)

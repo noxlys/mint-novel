@@ -136,25 +136,22 @@ class QueryCache(
                 while (true) {
                     try {
                         val result = withContext(fetchDispatcher) { entry.fetcher() }
-                        val (stale, stored) = synchronized(lock) {
-                            if (entry.invalidationEpoch != requestEpoch) {
-                                true to null
+                        synchronized(lock) {
+                            if (entry.invalidationEpoch != requestEpoch) return@launch
+                            val value = if (entry.hasData && result == entry.lastData) {
+                                entry.lastData
                             } else {
-                                val value = if (entry.hasData && result == entry.lastData) {
-                                    entry.lastData
-                                } else {
-                                    entry.lastData = result
-                                    entry.hasData = true
-                                    result
-                                }
-                                entry.lastFetchedAt = nowMs()
-                                entry.hasFetched = true
-                                entry.invalidated = false
-                                false to value
+                                entry.lastData = result
+                                entry.hasData = true
+                                result
                             }
+                            entry.lastFetchedAt = nowMs()
+                            entry.hasFetched = true
+                            entry.invalidated = false
+                            // Publish in the same critical section as the epoch check.
+                            // A concurrent reader switch must win over any old response.
+                            entry.state.value = QueryState.Success(value)
                         }
-                        if (stale) return@launch
-                        entry.state.value = QueryState.Success(stored)
                         return@launch
                     } catch (e: CancellationException) {
                         throw e
@@ -162,12 +159,15 @@ class QueryCache(
                         if (attempt < retryCount) {
                             attempt++
                             // 没有旧数据时，重试期间回到 loading（界面显示骨架屏而不是停在错误页）
-                            if (!entry.hasData) entry.state.value = QueryState.Loading
+                            synchronized(lock) {
+                                if (entry.invalidationEpoch != requestEpoch) return@launch
+                                if (!entry.hasData) entry.state.value = QueryState.Loading
+                            }
                             delay(retryDelayMs)
                             continue
                         }
-                        val stale = synchronized(lock) { entry.invalidationEpoch != requestEpoch }
-                        if (!stale) {
+                        synchronized(lock) {
+                            if (entry.invalidationEpoch != requestEpoch) return@launch
                             entry.state.value = QueryState.Error(
                                 message = e.message ?: "加载失败，请稍后重试",
                                 data = if (entry.hasData) entry.lastData else null,
@@ -180,7 +180,7 @@ class QueryCache(
         }
     }
 
-    fun invalidate(prefix: List<Any?>) {
+    fun invalidate(prefix: List<Any?>, discardData: Boolean = false) {
         val targets = synchronized(lock) {
             entries.values.filter { entry ->
                 entry.key.size >= prefix.size && entry.key.subList(0, prefix.size) == prefix
@@ -188,6 +188,14 @@ class QueryCache(
         }
         targets.forEach { entry ->
             val hasSubscribers = synchronized(lock) {
+                if (discardData) {
+                    // Data from the previous server must not be used as a fallback
+                    // if the first request to a different server fails.
+                    entry.hasFetched = false
+                    entry.hasData = false
+                    entry.lastData = null
+                    entry.state.value = QueryState.Loading
+                }
                 entry.lastFetchedAt = 0L
                 entry.invalidated = true
                 entry.invalidationEpoch += 1

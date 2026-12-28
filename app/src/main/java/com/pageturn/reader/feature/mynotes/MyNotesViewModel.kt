@@ -37,6 +37,7 @@ class MyNotesViewModel(private val graph: AppGraph) : ViewModel() {
                 graph.readerApi.delNote(id)
                 showToast("笔记已删除")
                 graph.queryCache.invalidate(listOf("notes"))
+                graph.queryCache.invalidate(listOf("user", "stat"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

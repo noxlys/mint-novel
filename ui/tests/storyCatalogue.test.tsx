@@ -50,6 +50,36 @@ it('keeps request errors distinct from a missing story', async () => {
   expect(screen.queryByText('互动小说不存在')).not.toBeInTheDocument()
 })
 
+it('resumes a cross-chapter entry without nodes and keeps a manual chapter selection', async () => {
+  vi.stubGlobal('fetch', async (url: string) => {
+    const route = new URL(url)
+    const action = route.pathname.split('/').pop() ?? ''
+    const second = route.searchParams.get('articleId') === '8102'
+    const payload: Record<string, unknown> = {
+      get_book_info: {
+        name_cn: '渡口',
+        chapter_simple_info: [
+          { chapter_id: 8101, chapter_num: 1, chapter_title_cn: '起航', is_online: true },
+          { chapter_id: 8102, chapter_num: 2, chapter_title_cn: '远方', is_online: true },
+        ],
+      },
+      version_list: { activeVersionId: 2, versions: [{ versionId: 2, name: '重塑版', resumeArticleId: 8102 }] },
+      path_detail: {
+        pathNodes: [],
+        storyPath: { isComplete: false, hasProgress: second, resumePageId: second ? 202 : 101 },
+      },
+    }
+    return Response.json({ code: 1, data: payload[action] ?? null })
+  })
+  const user = userEvent.setup()
+  renderCatalogue('902')
+  expect(await screen.findByText('远方')).toBeVisible()
+  expect(await screen.findByRole('button', { name: '继续故事' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: '上一章' }))
+  expect(await screen.findByText('起航')).toBeVisible()
+  expect(await screen.findByRole('button', { name: '进入故事' })).toBeVisible()
+})
+
 it.each([
   ['初次记忆版', '选择版本'],
   ['结局', '结局收集'],

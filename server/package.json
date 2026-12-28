@@ -2,12 +2,24 @@
   "name": "pageturn-reader-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Self-hosted backend for the Comet English H5 reading app",
+  "description": "Self-hosted reading API for Android and WebView",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check seed.js",
+    "migrate": "node migrate.js",
+    "check": "node --check server.js && node --check db.js && node --check reader-schema.js && node --check reader-session.js && node --check migrate.js && node --check sqlite-server.js && node --check postgres-server.js && node --check seed.js && node --check dictionary.js && node --check library.js && node --check import_dictionary.js && node --check import_corpus.js && node --check verify-library.mjs",
     "test": "node smoke-test.mjs",
-    "import-corpus": "python3 import_corpus.py"
+    "test:pg": "node --test test/*.test.js",
+    "test:android": "node client-contract.js android",
+    "test:web": "node client-contract.js web",
+    "test:handoff": "node client-contract.js handoff",
+    "verify-library": "node verify-library.mjs",
+    "import-corpus": "python3 import_corpus.py",
+    "import-corpus:pg": "node import_corpus.js",
+    "import-library:pg": "node import_corpus.js --sqlite",
+    "import-dict:pg": "node import_dictionary.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

@@ -39,12 +39,18 @@ jobs:
           filters: |
             ui:
               - 'ui/**'
+              - 'server/*.js'
+              - 'server/*.json'
+              - 'server/test/support.js'
               - '.github/workflows/ci.yml'
             server:
               - 'server/**'
               - '.github/workflows/ci.yml'
             android:
               - 'app/**'
+              - 'server/*.js'
+              - 'server/*.json'
+              - 'server/test/support.js'
               - 'ui/src/api/__fixtures__/**'
               - 'ui/src/api/__golden__/**'
               - 'gradle/**'
@@ -79,6 +85,17 @@ jobs:
     if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reader_test
+          POSTGRES_DB: reader_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reader_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     permissions:
       contents: read
     defaults:
@@ -106,8 +123,13 @@ jobs:
       - name: Typecheck (tsc)
         run: npm run typecheck
 
-      - name: Unit tests (vitest)
-        run: npm test
+      - name: Vitest and WebView HTTP contract
+        working-directory: server
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:reader_test@127.0.0.1:5432/reader_test
+        run: |
+          npm ci --ignore-scripts
+          npm run test:web
 
       - name: Build H5 v2 bundle
         run: npm run build
@@ -121,9 +143,20 @@ jobs:
           if-no-files-found: error
 
   server-check:
-    name: Server Check (Syntax, Smoke Test, Python)
+    name: Server Check (SQLite, PostgreSQL, Python)
     needs: changes
     if: needs.changes.outputs.server == 'true'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reader_test
+          POSTGRES_DB: reader_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reader_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -153,11 +186,30 @@ jobs:
         working-directory: server
         run: npm test
 
+      - name: Run PostgreSQL integration tests
+        working-directory: server
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:reader_test@127.0.0.1:5432/reader_test
+        run: |
+          npm ci --ignore-scripts
+          npm run test:pg
+
       - name: Check Python import scripts syntax
-        run: python3 -m py_compile server/import_corpus.py server/import_dict.py
+        run: python3 -m py_compile server/import_corpus.py server/import_dict.py server/export_library.py
 
   android-build:
     name: Android Debug Build & Lint
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reader_test
+          POSTGRES_DB: reader_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d reader_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     needs: [changes, ui-check]
     if: |
       always() &&
@@ -190,13 +242,14 @@ jobs:
           name: web-v2-assets
           path: app/src/main/assets/web-v2
 
-      - name: Setup Node.js for web-v2 fallback
-        if: needs.ui-check.result != 'success' && hashFiles('app/src/main/assets/web-v2/index.html') == ''
+      - name: Setup Node.js for test backend and web-v2 fallback
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: |
+            ui/package-lock.json
+            server/package-lock.json
 
       - name: Build web-v2 fallback if missing from repo
         if: needs.ui-check.result != 'success' && hashFiles('app/src/main/assets/web-v2/index.html') == ''
@@ -226,8 +279,14 @@ jobs:
       - name: Assemble Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Run Android unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Android unit tests and Android-to-WebView save handoff
+        working-directory: server
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:reader_test@127.0.0.1:5432/reader_test
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix ../ui
+          npm run test:handoff -- --stacktrace
 
       - name: Compile release (R8) and instrumentation tests
         run: ./gradlew assembleRelease assembleDebugAndroidTest --stacktrace

@@ -6,12 +6,14 @@
 
 | 配置文件 | 触发时机 | 核心动作与安全特性 |
 | --- | --- | --- |
-| [.github/workflows/ci.yml](../.github/workflows/ci.yml) | PR / Push 到 `main`、手动触发 | 路径变更检测 → PR 依赖漏洞审查（`dependency-review-action`）→ `ui-check`（oxlint / tsc / vitest / vite build）→ `server-check`（语法 / 冒烟测试 / Python 编译）→ `android-build`（Gradle Wrapper 校验 + `assembleDebug` + `testDebugUnitTest` + `lintDebug` + SARIF 上传至 GitHub Code Scanning）→ `ci-gate` 汇总门禁 |
+| [.github/workflows/ci.yml](../.github/workflows/ci.yml) | PR / Push 到 `main`、手动触发 | 按路径选择检查，审查 PR 依赖。`ui-check` 运行 oxlint、tsc、Web 客户端 HTTP 测试和 Vite 构建。`server-check` 检查 SQLite、PostgreSQL 和导入脚本。`android-build` 校验 Wrapper，构建 APK，运行 JVM 测试、跨端存档回归与 Android Lint，上传 SARIF。`ci-gate` 汇总结果。 |
 | [.github/workflows/release-android.yml](../.github/workflows/release-android.yml) | 推送 Tag `vX.Y.Z`（或 `vX.Y.Z-*`）、手动触发 | 仓库归属校验（防 fork 误触发）→ 禁用缓存防投毒（`package-manager-cache: false` + `cache-disabled: true`）→ Wrapper 校验 → UI/Server 检验与构建 → Secrets 解码 JKS → `lintDebug` + 签名 `assembleRelease` → `apksigner` 验签 → **SLSA 构建溯源证明**（`attest-build-provenance`）→ 生成 `apk.json` / `SHA256SUMS.txt` 并发布 GitHub Release |
 | [.github/workflows/security.yml](../.github/workflows/security.yml) | PR / Push 到 `main`、每周定时、手动触发 | `actionlint`（含 `shellcheck`）工作流语法审计 + `zizmor`（`pedantic` 模式）安全审计 + `gitleaks`（含自定义 keystore 密码规则）防泄密扫描 + `gradle/actions/dependency-submission` 上报 Gradle 依赖图 |
 | [.github/dependabot.yml](../.github/dependabot.yml) | 每周定时 | 自动检查 `github-actions`（支持 SHA 锁定升级）、`/ui`（npm）与 `/`（Gradle），均配置 **7 天供应链冷却期（`cooldown: 7d`）** |
 | [.github/release.yml](../.github/release.yml) | 生成 Release Notes 时 | 按标签（`android` / `ui` / `server` / `security` / `dependencies`）自动分类更新日志 |
 | [.gitleaks.toml](../.gitleaks.toml) | 本地与 CI 扫描 | 在默认规则基础上增加 `android-keystore-properties` 规则，阻止 `storePassword` / `keyPassword` 再次误入仓库 |
+
+三个需要数据库的检查各自启动 PostgreSQL 17 服务容器。测试只读取 `TEST_DATABASE_URL`，每组使用隔离的 schema。Android 测试客户端先配对并写入。后端重启后，Web 测试客户端使用独立凭证和新的配对码连接同一读者，核对并修改记录。服务器实现、依赖或共用测试夹具变化也会触发两个客户端的回归。命令见 [PostgreSQL 联调说明](../server/POSTGRES.md#云端回归测试)。
 
 ### 已实施的供应链安全加固（`zizmor --persona=pedantic` 零告警）
 
@@ -46,7 +48,7 @@
 cd ui; npm run lint; npm run typecheck; npm test; cd ..
 
 # 2. 后端检查与冒烟测试
-cd server; npm run check; npm test; python -m py_compile import_corpus.py import_dict.py; cd ..
+cd server; npm run check; npm test; python -m py_compile import_corpus.py import_dict.py export_library.py; cd ..
 
 # 3. Android Debug 构建与 Lint（使用 JDK 17，不影响全局 Java 25）
 $env:JAVA_HOME = $env:JAVA17_HOME
@@ -76,7 +78,7 @@ keytool -genkeypair -v \
 
 > **注意**：
 > - 请将生成的 `.jks` 文件与口令妥善离线备份（切勿再提交到 Git）。
-> - 轮换新签名密钥后，已安装旧签名版本 App 的设备需**卸载重装一次**，后续同新密钥签名的版本均可正常覆盖升级与 OTA 更新。
+> - 若签名变更导致无法覆盖升级，请先在旧安装中打开「设置 → 设备同步」，将记录配对到另一份空白安装，并核对书架和笔记。确认数据可读后再卸载。装好新版本后，由保留记录的设备生成新码，重新配对。只保留读者编号无法恢复数据。
 > - 如需彻底清除历史提交中的旧密钥文件，可另行使用 `git-filter-repo` 清理历史（但因仓库公开过，仍必须以**更换新密钥**为根本修复手段）。
 
 ### 3.2 编码为 Base64

@@ -27,6 +27,7 @@ import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.WordsApi
 import com.pageturn.reader.feature.reader.ReaderViewModel
+import com.pageturn.reader.feature.reader.ReadingTimer
 import com.pageturn.reader.feature.story.StoryStageViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,6 +101,14 @@ class ViewModelTest {
             AppPrefs.DEFAULT_API_BASE,
             AppPrefs.resolveApiBaseValue(true, null, AppPrefs.LEGACY_API_BASE),
         )
+        assertEquals(
+            "https://reader.example/mint",
+            AppPrefs.resolveApiBaseValue(true, "https://reader.example/mint/", null),
+        )
+        assertEquals(
+            "http://127.0.0.1:8787",
+            AppPrefs.resolveApiBaseValue(true, "file:///tmp/no-api", "http://127.0.0.1:8787"),
+        )
     }
 
     @Test
@@ -121,6 +130,10 @@ class ViewModelTest {
     @Test
     fun updateSecurityValidatesHostAndSha256() {
         assertEquals(
+            "https://reader.example/mint/apk",
+            resolveTrustedApkUrl("https://reader.example/mint/", "/apk"),
+        )
+        assertEquals(
             "http://test.local:8787/apk",
             resolveTrustedApkUrl("http://test.local:8787", "/apk"),
         )
@@ -130,6 +143,7 @@ class ViewModelTest {
         )
         assertEquals(null, resolveTrustedApkUrl("http://test.local:8787", "http://evil.example/apk"))
         assertEquals(null, resolveTrustedApkUrl("http://test.local:8787", "https://evil.example/apk"))
+        assertEquals(null, resolveTrustedApkUrl("http://test.local:8787", "//evil.example/apk"))
         assertEquals(
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             sha256Hex("abc".toByteArray()),
@@ -370,6 +384,28 @@ class ViewModelTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun readingTimerIgnoresBackgroundAndRepeatedLifecycleEvents() {
+        var elapsed = 0L
+        val times = mutableListOf<Long>()
+        val timer = ReadingTimer(clock = { elapsed }) { times += it }
+        elapsed += 10_000
+        timer.flush()
+        timer.resume()
+        elapsed += 10_000
+        timer.resume()
+        elapsed += 20_000
+        timer.flush()
+        elapsed += 5_000
+        timer.pause()
+        elapsed += 120_000
+        timer.pause()
+        timer.resume()
+        elapsed += 7_000
+        timer.pause()
+        assertEquals(listOf(30L, 5L, 7L), times)
     }
 
     @Test

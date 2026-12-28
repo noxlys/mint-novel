@@ -22,6 +22,7 @@ export function useWordbookPage() {
       setSelected(new Set())
       setSelecting(false)
       void queryClient.invalidateQueries({ queryKey: ['words'] })
+      void queryClient.invalidateQueries({ queryKey: ['user', 'stat'] })
       void queryClient.invalidateQueries({ queryKey: ['article'] })
     },
     onError: () => showToast('移除失败，请重试'),

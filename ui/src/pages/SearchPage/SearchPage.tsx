@@ -47,12 +47,14 @@ export default function SearchPage() {
         {!hasKeyword && (
           <Empty description="输入书名、文章名或作者开始搜索" />
         )}
-        {hasKeyword && loading && <Skeleton rows={4} />}
         {hasKeyword && error && (
           <ErrorView
+            message={booksQuery.isError
+              ? (articlesQuery.isError ? '搜索失败，请重试' : '书籍搜索失败')
+              : '文章搜索失败'}
             onRetry={() => {
-              void booksQuery.refetch()
-              void articlesQuery.refetch()
+              if (booksQuery.isError) void booksQuery.refetch()
+              if (articlesQuery.isError) void articlesQuery.refetch()
             }}
           />
         )}
@@ -60,7 +62,7 @@ export default function SearchPage() {
           <Empty description={`没有找到与「${keyword}」相关的内容`} />
         )}
 
-        {hasKeyword && !loading && !error && results.books.length > 0 && (
+        {hasKeyword && results.books.length > 0 && (
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>书籍 · {results.books.length}</h2>
             <ul className={styles.bookList}>
@@ -84,7 +86,7 @@ export default function SearchPage() {
           </section>
         )}
 
-        {hasKeyword && !loading && !error && results.articles.length > 0 && (
+        {hasKeyword && results.articles.length > 0 && (
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>文章 · {results.articles.length}</h2>
             <ul className={styles.articleList}>
@@ -113,6 +115,7 @@ export default function SearchPage() {
             </ul>
           </section>
         )}
+        {hasKeyword && loading && <Skeleton rows={3} />}
       </div>
     </div>
   )

@@ -161,6 +161,16 @@ class ReaderViewModel internal constructor(
     }
 
     fun openWord(word: ArticleWord, sentence: ArticleSentence) {
+        // Count taps independently of the five-minute dictionary cache.
+        if (articleId > 0 && word.text.isNotBlank()) mutationScope.launch {
+            try {
+                readerApi.recordLookup(articleId, word.text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A failed statistics request must not hide the definition.
+            }
+        }
         _sheet.value = ReaderSheet.Word(
             word = word.text,
             sentenceId = sentence.id,
@@ -182,7 +192,9 @@ class ReaderViewModel internal constructor(
     }
 
     fun openQuiz() {
-        _quizAnswers.value = emptyMap()
+        val state = articleState.value
+        val article = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
+        _quizAnswers.value = article?.savedAnswers.orEmpty()
         _quizSubmitted.value = false
         _sheet.value = ReaderSheet.Quiz
     }
@@ -223,11 +235,13 @@ class ReaderViewModel internal constructor(
                     means = dict.means,
                     sentence = current.sentence,
                     translate = current.sentenceTranslate,
+                    articleId = articleId,
                 )
                 _addedWords.value = _addedWords.value + word.lowercase()
                 showToast("已加入单词本")
                 cache.invalidate(listOf("article", articleId))
                 cache.invalidate(listOf("words"))
+                cache.invalidate(listOf("user", "stat"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -249,7 +263,8 @@ class ReaderViewModel internal constructor(
                 readerApi.addNote(articleId, sentenceId, trimmed)
                 _noteClearTick.value = _noteClearTick.value + 1
                 showToast("笔记已保存")
-                cache.invalidate(listOf("notes", articleId))
+                cache.invalidate(listOf("notes"))
+                cache.invalidate(listOf("user", "stat"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -265,7 +280,8 @@ class ReaderViewModel internal constructor(
             try {
                 readerApi.delNote(id)
                 showToast("笔记已删除")
-                cache.invalidate(listOf("notes", articleId))
+                cache.invalidate(listOf("notes"))
+                cache.invalidate(listOf("user", "stat"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -284,6 +300,9 @@ class ReaderViewModel internal constructor(
                 showToast("已完成阅读")
                 cache.invalidate(listOf("article", articleId))
                 cache.invalidate(listOf("shelf"))
+                cache.invalidate(listOf("read"))
+                cache.invalidate(listOf("book", "detail"))
+                cache.invalidate(listOf("user"))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -306,6 +325,7 @@ class ReaderViewModel internal constructor(
             try {
                 readerApi.submitArticleAnswer(articleId, answers)
                 _quizSubmitted.value = true
+                cache.invalidate(listOf("article", articleId))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -319,7 +339,17 @@ class ReaderViewModel internal constructor(
     fun reportReadingTime(seconds: Long) {
         if (articleId <= 0 || seconds < 3) return
         mutationScope.launch {
-            runCatching { readerApi.updateReadingTime(articleId, seconds) }
+            try {
+                readerApi.updateReadingTime(articleId, seconds)
+                cache.invalidate(listOf("read", "books"))
+                cache.invalidate(listOf("user", "stat"))
+                cache.invalidate(listOf("user", "stat-week"))
+                cache.invalidate(listOf("user", "stat-total"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A lost response may already have added the time. Never retry a delta blindly.
+            }
         }
     }
 }

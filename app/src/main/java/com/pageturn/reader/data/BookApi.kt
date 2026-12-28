@@ -32,7 +32,7 @@ class BookApi(private val client: ApiClient) {
         pageSize: Long? = null,
         lastBookId: Long? = null,
     ): PageResult<BookBrief> {
-        val query = linkedMapOf<String, Any?>("page_size" to 100L)
+        val query = linkedMapOf<String, Any?>("page_size" to 100L, "brief" to 1)
         if (category != null) query["category"] = category
         if (tags != null) query["tags"] = tags
         if (grade != null) query["grade"] = grade
@@ -76,7 +76,7 @@ class BookApi(private val client: ApiClient) {
             gradeShowName = raw["grade_show_name"].strictString(),
             doubanScore = raw["douban_score"].strictString(),
             recommendPercent = raw["recommend_percent"].jsLong(),
-            chapterCount = raw["chapter_count"].jsLong(),
+            chapterCount = raw.catalogChapterCount(),
             wordCount = raw["word_count"].jsLong(raw["words_count"].jsLong()),
             readingMode = raw["reading_mode"].jsLong(),
             isInBookshelf = raw["is_in_bookshelf"].jsBoolean(),
@@ -89,7 +89,7 @@ class BookApi(private val client: ApiClient) {
                     title = c["chapter_title"].strictString(),
                     titleCn = c["chapter_title_cn"].strictString(c["chapter_title"].strictString()),
                     wordsCount = c["words_count"].jsLong(),
-                    isOnline = c["is_online"].jsBoolean(),
+                    isOnline = raw.canOpenChapter(c),
                 )
             } ?: emptyList(),
         )
@@ -139,7 +139,19 @@ class BookApi(private val client: ApiClient) {
     }
 
     suspend fun getBookPackages(): List<BookPackageBrief> {
-        return toList(client.request("get_book_packages", query = mapOf("page_size" to 50L))).map(::mapPackage)
+        val packages = linkedMapOf<Long, BookPackageBrief>()
+        var page = 1
+        while (true) {
+            val raw = client.request(
+                "get_book_packages",
+                query = mapOf("page_size" to 100, "page" to page, "brief" to 1),
+            )
+            val before = packages.size
+            toList(raw).map(::mapPackage).forEach { packages[it.packageId] = it }
+            if (packages.size == before || !isJsonFalse((raw as? JsonObject)?.get("page_over"))) break
+            page++
+        }
+        return packages.values.toList()
     }
 
     suspend fun getBookPackageInfo(packageId: Long): BookPackageBrief? {
@@ -155,8 +167,10 @@ class BookApi(private val client: ApiClient) {
     suspend fun getEveryBook(): PageResult<BookBrief> =
         collectPages({ it.bookId }) { cursor -> getBooks(pageSize = 100, lastBookId = cursor) }
 
-    suspend fun getEveryArticle(): PageResult<ArticleBrief> =
-        collectPages({ it.articleId }) { cursor -> getAllArticles(pageSize = 100, lastArticleId = cursor) }
+    suspend fun getEveryArticle(keyword: String? = null): PageResult<ArticleBrief> =
+        collectPages({ it.articleId }) { cursor ->
+            getAllArticles(pageSize = 100, lastArticleId = cursor, keyword = keyword)
+        }
 
     private suspend fun <T> collectPages(
         idOf: (T) -> Long,
@@ -175,10 +189,15 @@ class BookApi(private val client: ApiClient) {
         return PageResult(pageItems = items.values.toList(), pageOver = true)
     }
 
-    suspend fun getAllArticles(pageSize: Long? = null, lastArticleId: Long? = null): PageResult<ArticleBrief> {
+    suspend fun getAllArticles(
+        pageSize: Long? = null,
+        lastArticleId: Long? = null,
+        keyword: String? = null,
+    ): PageResult<ArticleBrief> {
         val query = linkedMapOf<String, Any?>()
         if (pageSize != null) query["page_size"] = pageSize
         if (lastArticleId != null) query["last_article_id"] = lastArticleId
+        if (!keyword.isNullOrBlank()) query["keyword"] = keyword
         val raw = client.request("get_all_articles", query = query)
         if (raw is JsonArray) {
             return PageResult(

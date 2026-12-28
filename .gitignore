@@ -3,7 +3,13 @@ build/
 app/build/
 local.properties
 .DS_Store
-server/reader.db
+server/**/*.db
+server/**/*.db-*
+server/data/
+server/**/*.sqlite
+server/**/*.sqlite-*
+server/ecdict.csv
+*薄荷阅读全库*.zip
 *.keystore
 *.jks
 keystore.properties
@@ -12,3 +18,6 @@ release-artifacts/
 
 __pycache__/
 *.pyc
+
+server/node_modules/
+voice/

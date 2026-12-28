@@ -2,6 +2,7 @@ package com.pageturn.reader.core.prefs
 
 import android.content.Context
 import com.pageturn.reader.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * 与 WebView 外壳（WebShellActivity.java）共用 SharedPreferences `reader`：
@@ -16,7 +17,11 @@ class AppPrefs(context: Context) {
         val stored = prefs.getString(KEY_API_BASE, null)
         val base = resolveApiBaseValue(BuildConfig.DEBUG, intentApiBase, stored)
         // release 包只使用默认地址，但不能覆盖旧版本保存的自建后端地址
-        if (BuildConfig.DEBUG) prefs.edit().putString(KEY_API_BASE, base).apply()
+        if (BuildConfig.DEBUG) {
+            val edit = prefs.edit()
+            if (base == DEFAULT_API_BASE) edit.remove(KEY_API_BASE) else edit.putString(KEY_API_BASE, base)
+            edit.apply()
+        }
         return base
     }
 
@@ -37,18 +42,25 @@ class AppPrefs(context: Context) {
         const val PREFS_NAME = "reader"
         const val KEY_API_BASE = "api_base"
         const val KEY_UI = "ui"
-        const val DEFAULT_API_BASE = "http://193.112.22.24:8787"
-        const val LEGACY_API_BASE = "http://10.0.2.2:8787"
+        const val DEFAULT_API_BASE = BuildConfig.READER_API_BASE
+        const val LEGACY_API_BASE = "http://193.112.22.24:8787"
         const val UI_WEB = "web"
         const val UI_NATIVE = "native"
 
         /** 纯函数便于单测：release 忽略外部 api_base，debug 接受外部传入并迁移旧地址。 */
         fun resolveApiBaseValue(debugBuild: Boolean, intentApiBase: String?, stored: String?): String {
             if (!debugBuild) return DEFAULT_API_BASE
-            if (!intentApiBase.isNullOrBlank()) return intentApiBase.trim().trimEnd('/')
-            val base = stored?.takeIf { it.isNotBlank() } ?: DEFAULT_API_BASE
-            if (base == LEGACY_API_BASE) return DEFAULT_API_BASE
-            return base.trim().trimEnd('/')
+            return normalizedBase(intentApiBase)
+                ?: normalizedBase(stored)?.takeUnless { it == LEGACY_API_BASE }
+                ?: DEFAULT_API_BASE
+        }
+
+        private fun normalizedBase(value: String?): String? {
+            val url = value?.trim()?.toHttpUrlOrNull() ?: return null
+            if (url.username.isNotEmpty() || url.password.isNotEmpty() ||
+                url.query != null || url.fragment != null
+            ) return null
+            return url.toString().trimEnd('/')
         }
     }
 }

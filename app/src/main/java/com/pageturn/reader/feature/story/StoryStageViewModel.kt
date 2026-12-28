@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,9 @@ class StoryStageViewModel internal constructor(
     val bookId: StateFlow<Long> = bookIdFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), bookIdParam)
 
+    // A restart may select slot 2 before the version list has been refetched.
+    private val restartedVersion = MutableStateFlow<Long?>(null)
+
     val versionsState: StateFlow<QueryState<StoryVersions>> = bookIdFlow
         .flatMapLatest { bid ->
             if (bid > 0) {
@@ -96,16 +100,21 @@ class StoryStageViewModel internal constructor(
                 flowOf(QueryState.Success(StoryVersions(emptyList(), 1L)))
             }
         }
+        .onEach { state ->
+            if (state is QueryState.Success && state.data.activeVersionId == restartedVersion.value) {
+                restartedVersion.value = null
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueryState.Loading)
 
     private data class VersionInfo(val resolved: Boolean, val id: Long)
 
     private val versionInfoFlow: Flow<VersionInfo> = versionsState
-        .map { state ->
+        .combine(restartedVersion) { state, restarted ->
             val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
             VersionInfo(
-                resolved = state !is QueryState.Loading || data != null,
-                id = data?.activeVersionId ?: 1L,
+                resolved = restarted != null || state !is QueryState.Loading || data != null,
+                id = restarted ?: data?.activeVersionId ?: 1L,
             )
         }
         .distinctUntilChanged()
@@ -190,13 +199,14 @@ class StoryStageViewModel internal constructor(
     /** 只有页面处于 STARTED 及可见状态时才会上报 record_node。 */
     private val visible = MutableStateFlow(false)
 
+    private var advancing = false
     private var manualNavigation = false
     private var lastRecordedArticle: StoryArticle? = null
     private var lastRecordedPageId: Long? = null
     private var lastRecordedVersionId: Long? = null
 
     init {
-        // 初始页面：显式 pageId → 上次进度 → 章节入口 → 第一页。
+        // 优先使用服务端确认的游标。旧服务依次使用显式页码、历史进度、入口和第一页。
         // 与 React 的 useMemo 一致：等 activeVersionId 对应的 path 查询完成后再计算；
         // 在用户主动翻页前，版本切换/重查后都按最新 path 重算，不锁死先到的 v1 结果。
         viewModelScope.launch {
@@ -276,7 +286,7 @@ class StoryStageViewModel internal constructor(
     private fun currentVersionId(): Long {
         val state = versionsState.value
         val data = (state as? QueryState.Success)?.data ?: (state as? QueryState.Error)?.data
-        return data?.activeVersionId ?: 1L
+        return restartedVersion.value ?: data?.activeVersionId ?: 1L
     }
 
     private fun launchFireAndForget(block: suspend () -> Unit) {
@@ -301,31 +311,76 @@ class StoryStageViewModel internal constructor(
 
     private fun currentArticle(): StoryArticle? = (articleState.value as? QueryState.Success)?.data
 
-    private fun apply(result: StoryReduceResult, article: StoryArticle?) {
-        val previousPageId = _engineState.value.currentPageId
-        _engineState.value = result.state
-        if (result.state.currentPageId != previousPageId) {
+    private fun moveTo(state: StoryEngineState) {
+        if (state.currentPageId != _engineState.value.currentPageId) {
             manualNavigation = true
-            savedStateHandle[KEY_PAGE_ID] = result.state.currentPageId
+            savedStateHandle[KEY_PAGE_ID] = state.currentPageId
         }
-        if (article == null || result.effects.isEmpty()) return
-        val versionId = currentVersionId()
-        result.effects.forEach { effect ->
-            when (effect) {
-                is StoryEffect.RecordJump -> launchFireAndForget {
-                    storyApi.recordStoryJumpEntry(
-                        bookId = article.bookId,
-                        versionId = versionId,
-                        articleId = article.articleId,
-                        sourcePageId = effect.sourcePageId,
-                        sourceType = effect.sourceType,
-                        targetLessonId = effect.targetLessonId,
-                        targetPageId = effect.targetPageId,
-                    )
+        _engineState.value = state
+    }
+
+    private fun invalidateProgress(bookId: Long) {
+        cache.invalidate(listOf("story", "path", articleId))
+        for (key in listOf("run-state", "endings", "tasks", "capacities")) {
+            cache.invalidate(listOf("story", key, bookId))
+        }
+    }
+
+    private fun apply(result: StoryReduceResult, article: StoryArticle?, optionIndex: Long? = null) {
+        if (advancing || _replayPending.value) return
+        val before = _engineState.value
+        val from = before.currentPageId
+        val cross = result.effects.filterIsInstance<StoryEffect.NavigateStage>().firstOrNull()
+        val leaving = result.state.currentPageId != from || result.state.showSummary != before.showSummary || cross != null
+        if (article == null || from == null || !leaving) {
+            moveTo(result.state)
+            return
+        }
+        val version = currentVersionId()
+        val componentId = StoryEngine.currentItem(article, before)?.id
+        val token = progressWriter.begin()
+        advancing = true
+        mutationScope.launch {
+            try {
+                // Wait for the acknowledged destination. A failed request leaves
+                // the reader on the same page, where a tap can safely retry.
+                val saved = storyApi.advanceStory(articleId, article.bookId, version, from, componentId, optionIndex)
+                val nextArticle = saved?.nextArticleId ?: cross?.targetLessonId ?: articleId
+                val nextPage = if (saved != null) saved.nextPageId else cross?.targetPageId
+                    ?: result.state.currentPageId.takeUnless { result.state.showSummary }
+                if (nextPage != null) progressWriter.commit(token, nextArticle, version, nextPage)
+                invalidateProgress(article.bookId)
+                if (nextArticle != articleId || nextPage == null) {
+                    cache.invalidate(listOf("user"))
+                    cache.invalidate(listOf("read"))
+                    cache.invalidate(listOf("shelf"))
+                    cache.invalidate(listOf("story", "summary", articleId))
+                    cache.invalidate(listOf("story", "book", article.bookId))
+                    cache.invalidate(listOf("story", "versions", article.bookId))
                 }
-                is StoryEffect.NavigateStage -> {
-                    _navigation.tryEmit(StoryStageNav(effect.targetLessonId, effect.targetPageId))
+                if (version != currentVersionId()) return@launch
+                when {
+                    nextPage == null -> moveTo(before.copy(showSummary = true))
+                    nextArticle != articleId -> {
+                        cache.invalidate(listOf("story", "path", nextArticle))
+                        _navigation.tryEmit(StoryStageNav(nextArticle, nextPage))
+                    }
+                    else -> {
+                        if (saved != null) {
+                            // PostgreSQL already saved this destination in the advance transaction.
+                            lastRecordedArticle = article
+                            lastRecordedPageId = nextPage
+                            lastRecordedVersionId = version
+                        }
+                        moveTo(StoryEngine.reduce(before, StoryAction.GoToPage(nextPage), article).state)
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showToast("进度未确认，请重试")
+            } finally {
+                advancing = false
             }
         }
     }
@@ -342,7 +397,7 @@ class StoryStageViewModel internal constructor(
 
     fun chooseOption(optionId: Long) {
         val article = currentArticle() ?: return
-        apply(StoryEngine.reduce(_engineState.value, StoryAction.ChooseOption(optionId), article), article)
+        apply(StoryEngine.reduce(_engineState.value, StoryAction.ChooseOption(optionId), article), article, optionId)
     }
 
     fun toggleTranslation(sentenceId: Long) {
@@ -356,27 +411,30 @@ class StoryStageViewModel internal constructor(
 
     fun replay() {
         val article = currentArticle() ?: return
-        if (_replayPending.value) return
+        if (advancing || _replayPending.value) return
         val state = _engineState.value
         val startPageId = article.startPageId ?: article.pages.firstOrNull()?.id
         val versionId = currentVersionId()
         val currentBookId = article.bookId.takeIf { it != 0L } ?: bookIdParam
+        _replayPending.value = true
         mutationScope.launch {
-            _replayPending.value = true
             try {
-                storyApi.replayStory(
+                val targetVersion = storyApi.replayStory(
                     articleId = articleId,
                     versionId = versionId,
                     fromPageId = state.currentPageId,
                     toPageId = startPageId,
                     content = "",
-                )
-                progressWriter.clear(articleId, versionId)
-                apply(StoryEngine.reduce(state, StoryAction.Reset(startPageId), article), article)
+                    restart = true,
+                ) ?: versionId
+                progressWriter.clear(articleId, targetVersion)
                 manualNavigation = true
+                if (targetVersion != versionId) restartedVersion.value = targetVersion
+                moveTo(StoryEngine.reduce(state, StoryAction.Reset(startPageId), article).state)
                 showToast("已重新开始本章")
-                cache.invalidate(listOf("story", "path", articleId))
-                cache.invalidate(listOf("story", "run-state", currentBookId))
+                cache.invalidate(listOf("story", "versions", currentBookId))
+                cache.invalidate(listOf("story", "path"))
+                invalidateProgress(currentBookId)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

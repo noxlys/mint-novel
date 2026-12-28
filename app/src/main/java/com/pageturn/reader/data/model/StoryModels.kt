@@ -49,6 +49,7 @@ data class StoryVersion(
     val versionId: Long,
     val originVersion: Boolean,
     val name: String,
+    val resumeArticleId: Long? = null,
 )
 
 @Serializable
@@ -65,7 +66,11 @@ data class StoryEntry(
 @Serializable
 data class StoryPath(
     val isComplete: Boolean,
+    val resumePageId: Long? = null,
+    val hasProgress: Boolean? = null,
 )
+
+data class StoryAdvance(val nextArticleId: Long, val nextPageId: Long?)
 
 @Serializable
 data class StoryPathDetail(

@@ -13,7 +13,7 @@ import java.io.FileNotFoundException;
 
 public class ApkProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "com.pageturn.reader.apkprovider";
+    public static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".apkprovider";
 
     public static Uri uriFor(File file) {
         return new Uri.Builder()

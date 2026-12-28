@@ -1,4 +1,5 @@
 import { request } from './client'
+import { canOpenChapter, catalogChapterCount } from './chapters'
 import { mapArticleBrief, mapBookBrief } from './home'
 import type { ArticleBrief, BookBrief } from './types/common'
 
@@ -32,7 +33,7 @@ export function getBooks(params?: {
   last_book_id?: number
 }): Promise<{ pageItems: BookBrief[]; pageOver: boolean }> {
   return request<unknown>('get_books', {
-    query: { page_size: 100, ...params },
+    query: { page_size: 100, brief: 1, ...params },
   }).then((raw) => {
     if (Array.isArray(raw)) {
       return { pageItems: (raw as Raw[]).map(mapBookBrief), pageOver: true }
@@ -44,6 +45,34 @@ export function getBooks(params?: {
       pageOver: data.page_over !== false,
     }
   })
+}
+
+async function collectPages<T>(
+  getPage: (cursor: number | undefined, page: number) => Promise<{ pageItems: T[]; pageOver: boolean }>,
+  idOf: (item: T) => number,
+) {
+  const items = new Map<number, T>()
+  let cursor: number | undefined
+  for (let page = 1; ; page++) {
+    const before = items.size
+    const result = await getPage(cursor, page)
+    for (const item of result.pageItems) items.set(idOf(item), item)
+    // Some older backends ignore the cursor. Don't loop on a repeated page.
+    if (result.pageOver || before === items.size) break
+    cursor = idOf(result.pageItems[result.pageItems.length - 1])
+  }
+  return { pageItems: [...items.values()], pageOver: true }
+}
+
+export function getEveryBook() {
+  return collectPages((last_book_id) => getBooks({ last_book_id }), (book) => book.bookId)
+}
+
+export function getEveryArticle(keyword: string) {
+  return collectPages(
+    (last_article_id) => getAllArticles({ keyword, page_size: 100, last_article_id }),
+    (article) => article.articleId,
+  )
 }
 
 export interface BookChapter {
@@ -98,7 +127,7 @@ export function getBookDetail(bookId: number): Promise<BookDetail | null> {
       gradeShowName: str(meta.grade_show_name),
       doubanScore: str(meta.douban_score),
       recommendPercent: num(meta.recommend_percent),
-      chapterCount: num(meta.chapter_count),
+      chapterCount: catalogChapterCount(meta),
       wordCount: num(meta.word_count, num(meta.words_count)),
       readingMode: num(meta.reading_mode),
       isInBookshelf: Boolean(meta.is_in_bookshelf),
@@ -114,7 +143,7 @@ export function getBookDetail(bookId: number): Promise<BookDetail | null> {
         title: str(c.chapter_title),
         titleCn: str(c.chapter_title_cn, str(c.chapter_title)),
         wordsCount: num(c.words_count),
-        isOnline: Boolean(c.is_online),
+        isOnline: canOpenChapter(meta, c),
       })),
     }
   })
@@ -205,10 +234,14 @@ function mapPackage(raw: Raw): BookPackageBrief {
   }
 }
 
-export function getBookPackages(): Promise<BookPackageBrief[]> {
-  return request<unknown>('get_book_packages', { query: { page_size: 50 } }).then((raw) =>
-    toList(raw, mapPackage),
-  )
+export async function getBookPackages(): Promise<BookPackageBrief[]> {
+  const result = await collectPages(async (_, page) => {
+    const raw = await request<unknown>('get_book_packages', {
+      query: { page_size: 100, page, brief: 1 },
+    })
+    return { pageItems: toList(raw, mapPackage), pageOver: (raw as Raw | null)?.page_over !== false }
+  }, (item) => item.packageId)
+  return result.pageItems
 }
 
 export function getBookPackageInfo(packageId: number): Promise<BookPackageBrief | null> {
@@ -218,6 +251,8 @@ export function getBookPackageInfo(packageId: number): Promise<BookPackageBrief 
 }
 
 export function getAllArticles(params?: {
+  keyword?: string
+  last_article_id?: number
   page_size?: number
 }): Promise<{ pageItems: ArticleBrief[]; pageOver: boolean }> {
   return request<unknown>('get_all_articles', { query: params }).then((raw) => {

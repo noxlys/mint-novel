@@ -6,7 +6,10 @@ import json
 import sqlite3
 import time
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
+
+from export_library import META_KEYS, strip_reader_state
 
 
 def read_json(archive, name):
@@ -92,6 +95,9 @@ def main():
         packages = read_json(zf, root + "packages.json")
         readable_ids = {int(book["book_id"]) for book in catalog}
         bookscan = {int(book["book_id"]): book for book in books_all}
+        raw_names = sorted(n for n in zf.namelist() if n.startswith(root + "raw/") and n.endswith(".json"))
+        if not readable_ids or not bookscan or not raw_names:
+            raise ValueError("Incomplete corpus: expected a catalog, books and raw chapter files")
 
         db.executescript("""
           PRAGMA journal_mode=WAL;
@@ -115,15 +121,13 @@ def main():
           CREATE INDEX IF NOT EXISTS idx_packages_sort ON packages(sort_order);
         """)
 
-        # Keep any user-created notes, words, shelf, settings and state.
-        db.execute("DELETE FROM books")
-        db.execute("DELETE FROM articles")
-        db.execute("DELETE FROM cards")
-        db.execute("DELETE FROM packages")
-        db.execute("DELETE FROM article_cards")
-        db.execute("DELETE FROM meta")
         readable_catalog = {int(b["book_id"]): b for b in catalog}
         with db:
+            # Replace resources and invalidate the derived chapter index together.
+            # Keep reader state, the independently installed dictionary and its count.
+            for table in ("books", "articles", "cards", "packages", "article_cards"):
+                db.execute(f"DELETE FROM {table}")
+            db.executemany("DELETE FROM meta WHERE key=?", [(key,) for key in META_KEYS + ("article_briefs:v1",)])
             insert_book = db.cursor()
             for bid, base in bookscan.items():
                 info = read_json(zf, f"{root}bookscan/info/{bid}.json").get("data") or {}
@@ -133,11 +137,11 @@ def main():
                 merged["catalog"] = readable_catalog.get(bid)
                 merged["option_tags"] = info.get("optionTags", base.get("option_tags", [])) or []
                 merged["status"] = info.get("status", 0)
-                insert_book.execute("INSERT INTO books(id,data) VALUES(?,?)", (bid, compact(merged)))
+                insert_book.execute("INSERT INTO books(id,data) VALUES(?,?)", (bid, compact(strip_reader_state(merged))))
 
             db.executemany(
                 "INSERT INTO packages(pack_id,sort_order,data) VALUES(?,?,?)",
-                [(int(p["pack_id"]), i, compact(p)) for i, p in enumerate(packages)],
+                [(int(p["pack_id"]), i, compact(strip_reader_state(p))) for i, p in enumerate(packages)],
             )
 
             article_count = 0
@@ -146,10 +150,10 @@ def main():
             insert_card = db.cursor()
             insert_mapping = db.cursor()
             canonical = {}
-            raw_names = sorted(n for n in zf.namelist() if n.startswith(root + "raw/") and n.endswith(".json"))
+            has_readable_chapter = False
             for name in raw_names:
                 raw = read_json(zf, name)
-                article = raw.get("data") or {}
+                article = strip_reader_state(raw.get("data") or {})
                 if not article:
                     continue
                 bid = int((article.get("book") or {}).get("book_id") or name.split("/")[-2])
@@ -158,6 +162,8 @@ def main():
                 chapter = int(article.get("chapter") or 0)
                 insert_article.execute("INSERT INTO articles(id,book_id,chapter,data) VALUES(?,?,?,?)", (aid, bid, chapter, compact(article)))
                 article_count += 1
+                if bid in readable_ids and bid in bookscan:
+                    has_readable_chapter = True
                 for cid, project_id, card in card_candidates(article):
                     if cid not in canonical:
                         canonical[cid] = card
@@ -165,6 +171,8 @@ def main():
                         card_count += 1
                     insert_mapping.execute("INSERT OR IGNORE INTO article_cards(article_id,card_id,project_id) VALUES(?,?,?)", (aid, cid, project_id))
 
+            if not has_readable_chapter:
+                raise ValueError("Incomplete corpus: no chapters matched a readable book")
             db.executemany("INSERT INTO meta(key,value) VALUES(?,?)", [
                 ("corpus", "mint-novel-2026-12-17"),
                 ("book_count", str(len(bookscan))),
@@ -172,7 +180,7 @@ def main():
                 ("article_count", str(article_count)),
                 ("package_count", str(len(packages))),
                 ("card_count", str(card_count)),
-                ("imported_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+                ("imported_at", datetime.now(timezone.utc).isoformat(timespec="microseconds")),
             ])
         db.execute("PRAGMA optimize")
         print(json.dumps({

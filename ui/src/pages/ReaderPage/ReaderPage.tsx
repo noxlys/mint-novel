@@ -60,7 +60,7 @@ function ReaderView({ articleId, bookId }: { articleId: number; bookId: number }
   }
 
   function handleOpenQuiz() {
-    setQuizAnswers({})
+    setQuizAnswers(article?.savedAnswers ?? {})
     setQuizSubmitted(false)
     openQuiz()
   }

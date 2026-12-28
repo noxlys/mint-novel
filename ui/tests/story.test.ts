@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { findNextPage, getStoryArticle, getStorySummary, getStoryVersions } from '../src/api/story'
+import { advanceStory, findNextPage, getStoryArticle, getStorySummary, getStoryVersions } from '../src/api/story'
 
 function stubFetch(data: unknown) {
   vi.stubGlobal(
@@ -26,6 +26,16 @@ afterEach(() => {
 })
 
 describe('story api', () => {
+  it('requires an acknowledgement before using the local graph', async () => {
+    const input = { articleId: 3001, bookId: 201, versionId: 1, fromPageId: 42725 }
+    for (const data of [null, { success: false }, { nextPageId: 42726 }, { nextArticleId: 3001 }]) {
+      stubFetch(data)
+      await expect(advanceStory(input)).rejects.toThrow()
+    }
+    stubFetch({ success: true })
+    await expect(advanceStory(input)).resolves.toBeNull()
+  })
+
   it('maps interactive article pages, graph, dialogue, aside, choice and ending', async () => {
     stubFetch({
       id: 3001,

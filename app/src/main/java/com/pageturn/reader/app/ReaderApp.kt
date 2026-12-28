@@ -14,6 +14,7 @@ import coil3.svg.SvgDecoder
 import com.pageturn.reader.BuildConfig
 import com.pageturn.reader.WebShellActivity
 import com.pageturn.reader.core.network.ApiClient
+import com.pageturn.reader.core.network.ReaderSessions
 import com.pageturn.reader.core.prefs.AppPrefs
 import com.pageturn.reader.core.prefs.LocalStoryProgressStore
 import com.pageturn.reader.core.prefs.ReaderSettingsStore
@@ -29,6 +30,7 @@ import com.pageturn.reader.data.WordsApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import okhttp3.OkHttpClient
 
 /** 手写依赖图（不引入 DI 框架）。 */
@@ -36,17 +38,19 @@ class AppGraph(context: Context) {
     val appContext: Context = context.applicationContext
     val prefs = AppPrefs(appContext)
     val okHttpClient: OkHttpClient = OkHttpClient.Builder().build()
+    val readerSessions = ReaderSessions(appContext.noBackupFilesDir, okHttpClient, BuildConfig.DEBUG, ::clearReaderData)
     val apiClient = ApiClient(
         http = okHttpClient,
         apiBase = { prefs.apiBase() },
         debugBuild = BuildConfig.DEBUG,
+        sessions = readerSessions,
     )
     private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** 写操作（请求 + 缓存失效）使用的应用级作用域：不随页面离开/ViewModel 清理而取消。 */
     val mutationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val queryCache = QueryCache(cacheScope)
-    val storyProgressStore = LocalStoryProgressStore(appContext) { prefs.apiBase() }
+    val storyProgressStore = LocalStoryProgressStore(appContext) { readerSessions.scope(prefs.apiBase()) }
     // 延迟到第一次进入阅读器/设置页时再同步读 DataStore，避免 Application.onCreate（含 ApkProvider 进程）阻塞
     val readerSettingsStore: ReaderSettingsStore by lazy(LazyThreadSafetyMode.NONE) {
         ReaderSettingsStore(appContext, cacheScope)
@@ -65,6 +69,18 @@ class AppGraph(context: Context) {
     val storyApi = StoryApi(apiClient)
     val readerApi = ReaderApi(apiClient)
     val wordsApi = WordsApi(apiClient)
+
+    private fun clearReaderData() {
+        mutationScope.coroutineContext.cancelChildren()
+        queryCache.invalidate(emptyList(), discardData = true)
+    }
+
+    fun resolveApiBase(intentApiBase: String?): String {
+        val previous = prefs.apiBase()
+        val resolved = prefs.resolveApiBase(intentApiBase)
+        if (resolved != previous) clearReaderData()
+        return resolved
+    }
 
     /** 过渡期兜底：原生尚未实现的页面交给 v2 网页版（force_web 不改变用户的版本开关）。 */
     fun openWeb(context: Context, path: String) {

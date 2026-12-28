@@ -112,7 +112,8 @@ fun StoryCatalogueScreen(
     val chapter: ChapterBrief? = chapters.getOrNull(chapterIndex)
     val pathDetail = (pathState as? QueryState.Success)?.data ?: (pathState as? QueryState.Error)?.data
     val serverResumePageId = remember(pathDetail) {
-        pathDetail?.pathNodes.orEmpty().asReversed().firstNotNullOfOrNull { node ->
+        if (pathDetail?.storyPath?.hasProgress == false) return@remember null
+        pathDetail?.storyPath?.resumePageId ?: pathDetail?.pathNodes.orEmpty().asReversed().firstNotNullOfOrNull { node ->
             node["pageId"].jsLong().takeIf { it != 0L }
         }
     }
@@ -133,7 +134,7 @@ fun StoryCatalogueScreen(
             versionsData?.activeVersionId ?: 1L,
         )
     }
-    val resumePageId = serverResumePageId ?: localResumePageId
+    val resumePageId = if (pathDetail?.storyPath?.hasProgress == false) null else serverResumePageId ?: localResumePageId
     val runData = (runState as? QueryState.Success)?.data ?: (runState as? QueryState.Error)?.data
     val completed = pathDetail?.storyPath?.isComplete == true || runData?.isEnded == true
 

@@ -59,6 +59,29 @@ class K3ApiTest {
     }
 
     @Test
+    fun advanceSendsZeroBasedChoiceAndReadsTheResolvedChapter() = runBlocking {
+        val (api, captured) = apiWithBody("""{"code":1,"data":{"nextArticleId":8103,"nextPageId":303}}""")
+        val saved = api.advanceStory(8102, 902, 1, 202, 55, 0)
+        assertEquals(8103L, saved?.nextArticleId)
+        assertEquals(303L, saved?.nextPageId)
+        val body = bodyJson(captured.single())
+        assertEquals("advance", body["mode"]?.jsonPrimitive?.content)
+        assertEquals("0", body["content"]?.jsonPrimitive?.content)
+        assertEquals(55, body["replayComponentId"]?.jsonPrimitive?.int)
+        assertFalse(body.containsKey("toPageId"))
+    }
+
+    @Test
+    fun advanceRequiresAnAcknowledgementBeforeUsingLocalFallback() = runBlocking {
+        for (data in listOf("null", """{"success":false}""", """{"nextPageId":101}""", """{"nextArticleId":3001}""")) {
+            val (api, _) = apiWithBody("""{"code":1,"data":$data}""")
+            assertTrue(runCatching { api.advanceStory(3001, 201, 1, 100) }.isFailure)
+        }
+        val (legacy, _) = apiWithBody("""{"code":1,"data":{"success":true}}""")
+        assertNull(legacy.advanceStory(3001, 201, 1, 100))
+    }
+
+    @Test
     fun recordNodeAndJumpEntrySendExpectedFields() = runBlocking {
         val (api, captured) = apiWithBody("""{"code":1,"message":"success","data":{}}""")
         api.recordStoryNode(articleId = 3001, bookId = 201, versionId = 1, pageId = 42725, lessonId = 26928)
@@ -68,6 +91,7 @@ class K3ApiTest {
         assertEquals(1, node["versionId"]?.jsonPrimitive?.int)
         assertEquals(42725, node["pageId"]?.jsonPrimitive?.int)
         assertEquals(26928, node["lessonId"]?.jsonPrimitive?.int)
+        assertEquals(0, node["fromPageId"]?.jsonPrimitive?.int)
 
         api.recordStoryJumpEntry(
             bookId = 201,

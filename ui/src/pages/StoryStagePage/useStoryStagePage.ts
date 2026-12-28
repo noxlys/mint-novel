@@ -2,17 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  advanceStory,
   findNextPage,
   getStoryArticle,
   getStoryPathDetail,
   getStoryRunState,
   getStorySummary,
   getStoryVersions,
-  recordStoryJumpEntry,
   recordStoryNode,
   replayStory,
 } from '../../api/story'
-import type { StoryOption } from '../../api/story'
+import type { StoryOption, StoryVersions } from '../../api/story'
 import { useToast } from '../../lib/useToast'
 import { getSavedStoryProgress, StoryProgressWriter } from '../../stores/storyProgress'
 
@@ -25,7 +25,14 @@ export function useStoryStagePage(
   const queryClient = useQueryClient()
   const { message: toastMessage, showToast } = useToast()
 
-  const progressWriter = useRef(new StoryProgressWriter()).current
+  const [progressWriter] = useState(() => new StoryProgressWriter())
+  const advancing = useRef(false)
+  const confirmedPage = useRef<{ articleId: number; versionId: number; pageId: number } | null>(null)
+  const active = useRef(true)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   const [currentPageId, setCurrentPageId] = useState<number | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [dialogueIndex, setDialogueIndex] = useState(0)
@@ -50,7 +57,7 @@ export function useStoryStagePage(
   const pathQuery = useQuery({
     queryKey: ['story', 'path', articleId, versionId],
     queryFn: () => getStoryPathDetail(articleId, versionId),
-    enabled: Boolean(article),
+    enabled: Boolean(article) && !versionsQuery.isLoading,
   })
 
   useQuery({
@@ -72,10 +79,12 @@ export function useStoryStagePage(
     setTranslatedSentences(new Set())
   }, [])
 
-  // 决定初始页面：显式 pageId → 服务端有效进度 → 设备已确认进度 → 章节入口 → 第一页
+  // PostgreSQL 的游标也能表示刚重玩或跨章时没有节点的存档。
   const initialPageId = useMemo(() => {
-    if (!article || pathQuery.isLoading) return null
+    if (!article || versionsQuery.isLoading || pathQuery.isLoading) return null
     const exists = (id: number) => article.pages.some((p) => p.id === id)
+    const cursor = pathQuery.data?.storyPath.resumePageId
+    if (cursor && exists(cursor)) return cursor
     if (pageIdParam != null && exists(pageIdParam)) return pageIdParam
     if (pathQuery.data) {
       const nodes = pathQuery.data.pathNodes
@@ -91,14 +100,16 @@ export function useStoryStagePage(
     }
     if (article.startPageId && exists(article.startPageId)) return article.startPageId
     return article.pages[0]?.id ?? null
-  }, [article, pathQuery.isLoading, pathQuery.data, pageIdParam, articleId, versionId])
+  }, [article, versionsQuery.isLoading, pathQuery.isLoading, pathQuery.data, pageIdParam, articleId, versionId])
 
   const effectivePageId = currentPageId ?? initialPageId
-  const initializing = Boolean(article && pathQuery.isLoading && effectivePageId == null)
+  const initializing = Boolean(article && (versionsQuery.isLoading || pathQuery.isLoading) && effectivePageId == null)
 
   // 记录访问过的节点（供后端保存进度）；成功后刷新 path，保证再次进入目录时 resumePageId 是最新进度
   useEffect(() => {
     if (!article || effectivePageId == null) return
+    const saved = confirmedPage.current
+    if (saved?.articleId === articleId && saved.versionId === versionId && saved.pageId === effectivePageId) return
     const page = article.pages.find((p) => p.id === effectivePageId)
     if (!page) return
     const progressToken = progressWriter.begin()
@@ -107,6 +118,7 @@ export function useStoryStagePage(
       bookId: article.bookId,
       versionId,
       pageId: effectivePageId,
+      fromPageId: 0,
       lessonId: page.lessonId,
     })
       .then(() => {
@@ -119,46 +131,67 @@ export function useStoryStagePage(
   const currentPage = article?.pages.find((p) => p.id === effectivePageId) ?? null
   const currentItem = currentPage?.items[stepIndex] ?? null
 
+  const finishPage = useCallback(async (option?: StoryOption) => {
+    if (advancing.current || !article || !currentPage) return
+    advancing.current = true
+    const token = progressWriter.begin()
+    try {
+      const saved = await advanceStory({
+        articleId, bookId, versionId, fromPageId: currentPage.id,
+        option: option && currentItem ? { index: option.id, componentId: currentItem.id } : undefined,
+      })
+      // SQLite has no story cursor. Preserve its local graph navigation.
+      const edge = findNextPage(article, currentPage.id)
+      const cross = option?.crossChapter ?? (option?.jumpToPageId ? undefined : edge?.crossChapter)
+      const target = saved?.nextArticleId ?? cross?.targetLessonId ?? articleId
+      const page = saved ? saved.nextPageId : cross?.targetPageId ?? option?.jumpToPageId ?? edge?.pageId
+      if (page) progressWriter.commit(token, target, versionId, page)
+      void queryClient.invalidateQueries({ queryKey: ['story', 'path', articleId] })
+      for (const key of ['run-state', 'endings', 'capacities', 'tasks']) {
+        void queryClient.invalidateQueries({ queryKey: ['story', key, bookId] })
+      }
+      if (!page || target !== articleId) {
+        for (const key of ['read', 'user', 'shelf']) void queryClient.invalidateQueries({ queryKey: [key] })
+        void queryClient.invalidateQueries({ queryKey: ['story', 'summary', articleId] })
+        void queryClient.invalidateQueries({ queryKey: ['story', 'versions', bookId] })
+        void queryClient.invalidateQueries({ queryKey: ['story', 'book', bookId] })
+      }
+      if (!active.current) return
+      if (!page) setShowSummary(true)
+      else if (target === articleId) {
+        confirmedPage.current = saved ? { articleId, versionId, pageId: page } : null
+        goToPage(page)
+      }
+      else {
+        void queryClient.invalidateQueries({ queryKey: ['story', 'path', target] })
+        navigate(`/interactive-fiction/stage/${target}?pageId=${page}`)
+      }
+    } catch {
+      if (active.current) showToast('进度未确认，请重试')
+    } finally {
+      advancing.current = false
+    }
+  }, [article, articleId, bookId, currentPage, currentItem, versionId, goToPage, navigate,
+    progressWriter, queryClient, showToast])
+
   const advanceItemOrPage = useCallback(() => {
-    if (!article || !currentPage || effectivePageId == null) return
+    if (!currentPage || advancing.current) return
     if (stepIndex + 1 < currentPage.items.length) {
       setStepIndex(stepIndex + 1)
       setDialogueIndex(0)
       setTranslatedSentences(new Set())
       return
     }
-    const next = findNextPage(article, effectivePageId)
-    if (next?.pageId && article.pages.some((p) => p.id === next.pageId)) {
-      goToPage(next.pageId)
-      return
-    }
-    if (next?.crossChapter) {
-      void recordStoryJumpEntry({
-        bookId: article.bookId,
-        versionId,
-        articleId: article.articleId,
-        sourcePageId: effectivePageId,
-        sourceType: 'PAGE_NEXT',
-        targetLessonId: next.crossChapter.targetLessonId,
-        targetPageId: next.crossChapter.targetPageId,
-      }).catch(() => undefined)
-      navigate(
-        `/interactive-fiction/stage/${next.crossChapter.targetLessonId}?pageId=${next.crossChapter.targetPageId}`,
-      )
-      return
-    }
-    // 没有下一页也没有结局：直接进入总结
-    setShowSummary(true)
-  }, [article, currentPage, effectivePageId, stepIndex, versionId, goToPage, navigate])
+    void finishPage()
+  }, [currentPage, stepIndex, finishPage])
 
   const handleAdvance = useCallback(() => {
-    if (!currentItem || !currentPage) return
+    if (!currentItem || !currentPage || advancing.current) return
     if (currentItem.kind === 'dialogue') {
       if (dialogueIndex + 1 < currentItem.dialogues.length) {
         setDialogueIndex(dialogueIndex + 1)
         return
       }
-      setDialogueIndex(0)
       advanceItemOrPage()
       return
     }
@@ -167,41 +200,9 @@ export function useStoryStagePage(
     }
   }, [currentItem, currentPage, dialogueIndex, advanceItemOrPage])
 
-  const handleChooseOption = useCallback(
-    (option: StoryOption) => {
-      if (!article || !currentPage || effectivePageId == null) return
-      if (option.crossChapter) {
-        void recordStoryJumpEntry({
-          bookId: article.bookId,
-          versionId,
-          articleId: article.articleId,
-          sourcePageId: effectivePageId,
-          sourceType: 'OPTION_SELECT',
-          targetLessonId: option.crossChapter.targetLessonId,
-          targetPageId: option.crossChapter.targetPageId,
-        }).catch(() => undefined)
-        navigate(
-          `/interactive-fiction/stage/${option.crossChapter.targetLessonId}?pageId=${option.crossChapter.targetPageId}`,
-        )
-        return
-      }
-      if (option.jumpToPageId && article.pages.some((p) => p.id === option.jumpToPageId)) {
-        void recordStoryJumpEntry({
-          bookId: article.bookId,
-          versionId,
-          articleId: article.articleId,
-          sourcePageId: effectivePageId,
-          sourceType: 'OPTION_SELECT',
-          targetLessonId: currentPage.lessonId,
-          targetPageId: option.jumpToPageId,
-        }).catch(() => undefined)
-        goToPage(option.jumpToPageId)
-        return
-      }
-      advanceItemOrPage()
-    },
-    [article, currentPage, effectivePageId, versionId, navigate, goToPage, advanceItemOrPage],
-  )
+  const handleChooseOption = useCallback((option: StoryOption) => {
+    void finishPage(option)
+  }, [finishPage])
 
   const startPageId = article
     ? (article.startPageId ?? article.pages[0]?.id ?? null)
@@ -210,19 +211,25 @@ export function useStoryStagePage(
   const replay = useMutation({
     mutationFn: () =>
       replayStory({
+        mode: 'restart',
         articleId,
         versionId,
         fromPageId: effectivePageId ?? undefined,
         toPageId: startPageId ?? undefined,
         content: '',
       }),
-    onSuccess: () => {
-      progressWriter.clear(articleId, versionId)
+    onSuccess: (targetVersion) => {
+      confirmedPage.current = null
+      progressWriter.clear(articleId, targetVersion ?? versionId)
+      if (targetVersion && targetVersion !== versionId) {
+        queryClient.setQueryData<StoryVersions>(['story', 'versions', bookId], (old) =>
+          old && { ...old, activeVersionId: targetVersion },
+        )
+      }
       setShowSummary(false)
       if (startPageId != null) goToPage(startPageId)
       showToast('已重新开始本章')
-      void queryClient.invalidateQueries({ queryKey: ['story', 'path', articleId] })
-      void queryClient.invalidateQueries({ queryKey: ['story', 'run-state', bookId] })
+      void queryClient.invalidateQueries({ queryKey: ['story'] })
     },
     onError: () => showToast('重玩失败，请重试'),
   })
@@ -237,8 +244,8 @@ export function useStoryStagePage(
   }, [])
 
   const handleContinueAfterEnding = useCallback(() => {
-    setShowSummary(true)
-  }, [])
+    void finishPage()
+  }, [finishPage])
 
   const goCatalogue = useCallback(() => {
     navigate(`/interactive-fiction/catalogue/${bookId}`, { replace: true })

@@ -1,7 +1,8 @@
 package com.pageturn.reader
 
 import android.content.Intent
-import androidx.compose.ui.geometry.Offset
+import android.webkit.WebView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
@@ -15,13 +16,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.pageturn.reader.app.MainActivity
 import com.pageturn.reader.app.ReaderApp
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -72,11 +79,114 @@ class AppFlowTest {
     }
 
     @Test
+    fun nativeAndBundledWebUseOneDevice() {
+        launch("/setting")
+        // A cold, software-emulated device can spend more than a minute verifying
+        // Compose classes. Wait for the actual status call before looking at UI nodes.
+        composeRule.waitUntil(timeoutMillis = 180_000) { server.authenticatedStatus.get() > 0 }
+        waitForText("生成配对码", timeout = 60_000)
+        composeRule.onNodeWithText("生成配对码").performClick()
+        waitForText("32FA 1345 CDAB 7800", timeout = 60_000)
+        check(server.issued.get() == 1 && server.authenticatedStatus.get() >= 1)
+        scenario?.close()
+        scenario = null
+        val before = server.authenticatedStatus.get()
+        launchWebSettings().use { web ->
+            composeRule.waitUntil(timeoutMillis = 180_000) { server.authenticatedStatus.get() > before }
+            // A fallback to native also requests status. Only the rendered DOM proves
+            // that the bundled React page received its response over the message port.
+            val rendered = AtomicBoolean()
+            val inFlight = AtomicBoolean()
+            composeRule.waitUntil(timeoutMillis = 60_000) {
+                if (!rendered.get() && inFlight.compareAndSet(false, true)) {
+                    web.onActivity { activity ->
+                        activity.findViewById<WebView>(R.id.reader_web_view).evaluateJavascript(
+                            "document.body.innerText.includes('生成配对码')",
+                        ) { answer ->
+                            rendered.set(answer == "true")
+                            inFlight.set(false)
+                        }
+                    }
+                }
+                rendered.get()
+            }
+            check(server.issued.get() == 1)
+        }
+    }
+
+    private fun launchWebSettings(): ActivityScenario<WebShellActivity> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        return ActivityScenario.launch(Intent(context, WebShellActivity::class.java).apply {
+            putExtra("force_web", true)
+            putExtra("api_base", server.baseUrl)
+            putExtra("start_hash", "/setting")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun rendererExitReturnsToNativeSettingsWithSameDevice() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        launchWebSettings().use { web ->
+            composeRule.waitUntil(timeoutMillis = 180_000) { server.authenticatedStatus.get() > 0 }
+            val before = server.authenticatedStatus.get()
+            var stopped = false
+            web.onActivity { activity ->
+                val view = activity.findViewById<WebView>(R.id.reader_web_view)
+                stopped = view.webViewRenderProcess?.terminate() == true
+            }
+            org.junit.Assume.assumeTrue("Requires a separate renderer", stopped)
+            try {
+                composeRule.waitUntil(timeoutMillis = 180_000) { server.authenticatedStatus.get() > before }
+                waitForText("生成配对码", timeout = 60_000)
+                check(server.issued.get() == 1)
+            } finally {
+                instrumentation.runOnMainSync {
+                    ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>().forEach { it.finish() }
+                }
+            }
+        }
+    }
+
+    @Test
     fun settingsShowsApplicationLabel() {
         launch("/setting")
         waitForText("应用名称")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         composeRule.onNodeWithText(context.getString(R.string.app_name)).assertExists()
+    }
+
+    @Test
+    fun bookMallFiltersAcrossPagesAndLoadsLaterPackages() {
+        server.pagedLibrary = true
+        launch("/book-mall?tags=astronomy")
+        waitForText("第二页读本")
+        waitForText("第二页精选")
+        composeRule.onNodeWithText("首页读本").assertDoesNotExist()
+        composeRule.onNodeWithText("全部").performClick()
+        waitForText("首页读本")
+        composeRule.onNodeWithText("第二页读本").performClick()
+        waitForText("本地章节")
+        composeRule.onNodeWithText("开始阅读").performClick()
+        waitForText("The Fox and the Crow")
+    }
+
+    @Test
+    fun bookSearchSurvivesArticleFailureAndRetry() {
+        server.pagedLibrary = true
+        server.failArticleSearch = true
+        launch("/search?keyword=Stars")
+        waitForText("文章搜索失败")
+        waitForText("第二页读本")
+        server.failArticleSearch = false
+        composeRule.onNodeWithText("重新加载").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("文章搜索失败").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("第二页读本").performClick()
+        waitForText("本地章节")
     }
 
     @Test
@@ -120,10 +230,20 @@ class AppFlowTest {
         composeRule.onNodeWithText("开始阅读").performClick()
 
         waitForText("The Fox and the Crow")
-        composeRule.onNode(hasText("A crow found", substring = true)).performTouchInput {
-            click(Offset(width * 0.60f, height * 0.16f))
+        // Use the rendered glyph position so wrapping and font scaling cannot change the tapped word.
+        val text = composeRule.onNode(hasText("A crow found", substring = true))
+        val layouts = mutableListOf<TextLayoutResult>()
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val index = layout.layoutInput.text.text.indexOf("crow")
+        require(index >= 0)
+        text.performTouchInput {
+            click(layout.getBoundingBox(index + 1).center)
         }
         waitForText("查词")
+        waitForText("/krəʊ/")
+        composeRule.onNodeWithText("n. 乌鸦").assertExists()
+        composeRule.onNodeWithText("v. 啼叫").assertExists()
         composeRule.onNodeWithText("加入生词本").performClick()
         waitForText("已加入单词本")
 
@@ -132,9 +252,10 @@ class AppFlowTest {
         waitForText("单词本")
         composeRule.onNodeWithText("单词本").performClick()
 
-        waitForText("gift")
+        waitForText("crow")
+        composeRule.onNodeWithText("n. 乌鸦；v. 啼叫").assertExists()
         composeRule.onNodeWithText("移除").performClick()
-        composeRule.onNodeWithText("gift").performClick()
+        composeRule.onNodeWithText("crow").performClick()
         waitForText("移除选中 (1)")
         composeRule.onNodeWithText("移除选中 (1)").performClick()
         waitForText("还没有收藏的单词，去阅读中查词加入吧")

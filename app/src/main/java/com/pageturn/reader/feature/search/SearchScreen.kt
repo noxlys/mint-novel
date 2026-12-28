@@ -14,13 +14,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,7 +84,12 @@ fun SearchScreen(
 
     val hasKeyword = keyword.isNotEmpty()
     val loading = booksState is QueryState.Loading || articlesState is QueryState.Loading
-    val error = booksState is QueryState.Error || articlesState is QueryState.Error
+    val errorMessage = when {
+        booksState is QueryState.Error && articlesState is QueryState.Error -> "搜索失败，请重试"
+        booksState is QueryState.Error -> "书籍搜索失败"
+        articlesState is QueryState.Error -> "文章搜索失败"
+        else -> null
+    }
 
     val allBooks = (booksState as? QueryState.Success)?.data?.pageItems ?: emptyList()
     val allArticles = (articlesState as? QueryState.Success)?.data?.pageItems ?: emptyList()
@@ -179,81 +185,63 @@ fun SearchScreen(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
-                !hasKeyword -> Empty(description = "输入书名、文章名或作者开始搜索")
-                loading -> Skeleton(rows = 4)
-                error -> ErrorView(onRetry = vm::retry)
-                matchedBooks.isEmpty() && matchedArticles.isEmpty() ->
-                    Empty(description = "没有找到与「$keyword」相关的内容")
+                !hasKeyword -> item { Empty(description = "输入书名、文章名或作者开始搜索") }
+                !loading && errorMessage == null && matchedBooks.isEmpty() && matchedArticles.isEmpty() ->
+                    item { Empty(description = "没有找到与「$keyword」相关的内容") }
                 else -> {
+                    if (errorMessage != null) {
+                        item { ErrorView(message = errorMessage, onRetry = vm::retry) }
+                    }
                     if (matchedBooks.isNotEmpty()) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                            Text(
-                                text = "书籍 · ${matchedBooks.size}",
-                                color = Tokens.TextSecondary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                matchedBooks.forEach { book ->
-                                    ResultCard(onClick = { onNavigate(BookDetail(book.bookId)) }) {
-                                        BookCover(src = book.coverImg, title = book.titleCn)
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = book.titleCn.ifEmpty { book.title },
-                                                color = Tokens.Text,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(text = book.title, color = Tokens.TextSecondary, fontSize = 12.sp)
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Text(text = book.author, color = Tokens.TextMuted, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
+                        item { Text("书籍 · ${matchedBooks.size}", color = Tokens.TextSecondary, fontSize = 13.sp) }
+                    }
+                    items(matchedBooks, key = { "book-${it.bookId}" }) { book ->
+                        ResultCard(onClick = { onNavigate(BookDetail(book.bookId)) }) {
+                            BookCover(src = book.coverImg, title = book.titleCn)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = book.titleCn.ifEmpty { book.title },
+                                    color = Tokens.Text,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(text = book.title, color = Tokens.TextSecondary, fontSize = 12.sp)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(text = book.author, color = Tokens.TextMuted, fontSize = 12.sp)
                             }
                         }
                     }
                     if (matchedArticles.isNotEmpty()) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                            Text(
-                                text = "文章 · ${matchedArticles.size}",
-                                color = Tokens.TextSecondary,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                matchedArticles.forEach { article ->
-                                    ResultCard(onClick = { onNavigate(Reader(article.articleId, article.bookId)) }) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = article.titleCn.ifEmpty { article.title },
-                                                color = Tokens.Text,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(text = article.title, color = Tokens.TextSecondary, fontSize = 12.sp)
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                text = article.author + if (article.wordsCount != 0L) " · ${article.wordsCount} 词" else "",
-                                                color = Tokens.TextMuted,
-                                                fontSize = 12.sp,
-                                            )
-                                        }
-                                    }
-                                }
+                        item { Text("文章 · ${matchedArticles.size}", color = Tokens.TextSecondary, fontSize = 13.sp) }
+                    }
+                    items(matchedArticles, key = { "article-${it.articleId}" }) { article ->
+                        ResultCard(onClick = { onNavigate(Reader(article.articleId, article.bookId)) }) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = article.titleCn.ifEmpty { article.title },
+                                    color = Tokens.Text,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(text = article.title, color = Tokens.TextSecondary, fontSize = 12.sp)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = article.author + if (article.wordsCount != 0L) " · ${article.wordsCount} 词" else "",
+                                    color = Tokens.TextMuted,
+                                    fontSize = 12.sp,
+                                )
                             }
                         }
                     }
+                    if (loading) item { Skeleton(rows = 3) }
                 }
             }
         }

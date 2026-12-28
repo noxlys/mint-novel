@@ -58,6 +58,14 @@ export default function BookMallPage() {
       </section>
 
       <div className={styles.body}>
+        {packagesQuery.isError && (
+          <div className={styles.filterHint} role="alert">
+            书单加载失败
+            <button type="button" className={styles.linkButton} onClick={() => void packagesQuery.refetch()}>
+              重试
+            </button>
+          </div>
+        )}
         {packages.length > 0 && (
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>精选书单</h2>
@@ -113,7 +121,6 @@ export default function BookMallPage() {
             ))}
           </ul>
         )}
-        {packagesQuery.isError && null}
       </div>
     </div>
   )

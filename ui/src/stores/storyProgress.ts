@@ -1,4 +1,5 @@
 import { native } from '../lib/native'
+import { readerScope } from '../api/readerSession'
 
 /**
  * 设备上的互动小说已确认进度：
@@ -9,7 +10,7 @@ import { native } from '../lib/native'
 const PREFIX = 'mint-story-progress'
 
 function serviceKey(): string {
-  return (native.apiBase() || '').trim().replace(/\/+$/, '')
+  return readerScope() || (native.apiBase() || '').trim().replace(/\/+$/, '')
 }
 
 function storageKey(articleId: number, versionId: number): string {

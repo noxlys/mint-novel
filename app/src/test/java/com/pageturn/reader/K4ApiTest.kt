@@ -3,7 +3,9 @@ package com.pageturn.reader
 import com.pageturn.reader.core.network.ApiClient
 import com.pageturn.reader.core.network.ApiJson
 import com.pageturn.reader.data.BookApi
+import com.pageturn.reader.data.ReaderApi
 import com.pageturn.reader.data.ShelfApi
+import com.pageturn.reader.data.StoryApi
 import com.pageturn.reader.data.UserApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -57,10 +59,31 @@ class K4ApiTest {
     }
 
     @Test
+    fun localChapterListsUseTheBodiesReturnedByTheLegacyServer() = runBlocking {
+        val book = """{"book_id":101,"readable":true,"buy_status":1,"chapter_count":7,
+            "chapter_simple_info":[{"chapter_id":13,"is_online":0},{"chapter_id":14,"is_online":1}]}"""
+        val (client, _) = api("""{"code":1,"data":$book}""")
+        val detail = requireNotNull(BookApi(client).getBookDetail(101))
+        assertEquals(2L, detail.chapterCount)
+        assertEquals(2, detail.chapters.count { it.isOnline })
+        assertEquals(2, requireNotNull(StoryApi(client).getStoryBookDetail(101)).chapters.count { it.isOnline })
+        val (lesson, _) = api("""{"code":1,"data":{"id":13,"book":$book}}""")
+        val article = requireNotNull(ReaderApi(lesson).getArticleData(13))
+        assertEquals(2, requireNotNull(article.book).chapters.count { it.isOnline })
+        val locked = book.replace("true", "false")
+        val (lockedClient, _) = api("""{"code":1,"data":$locked}""")
+        assertTrue(requireNotNull(BookApi(lockedClient).getBookDetail(101)).chapters.none { it.isOnline })
+        val (other, _) = api("""{"code":1,"data":{"chapter_simple_info":[{"chapter_id":13,"is_online":0}]}}""")
+        assertFalse(requireNotNull(BookApi(other).getBookDetail(101)).chapters.single().isOnline)
+    }
+
+    @Test
     fun everyBookAndArticleFollowsCursorsUntilPageOver() = runBlocking {
         val captured = mutableListOf<Request>()
+        val timeouts = mutableListOf<Int>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val url = chain.request().url
+            timeouts.add(chain.readTimeoutMillis())
             captured.add(chain.request())
             val first = url.queryParameter("last_book_id") == null && url.queryParameter("last_article_id") == null
             val id = if (first) 2 else 1
@@ -71,8 +94,27 @@ class K4ApiTest {
         val api = BookApi(ApiClient(client, { "http://test.local" }))
         assertEquals(listOf(2L, 1L), api.getEveryBook().pageItems.map { it.bookId })
         assertEquals("2", captured[1].url.queryParameter("last_book_id"))
-        assertEquals(listOf(2L, 1L), api.getEveryArticle().pageItems.map { it.articleId })
+        assertEquals(listOf(2L, 1L), api.getEveryArticle("轨道").pageItems.map { it.articleId })
+        assertEquals("轨道", captured[2].url.queryParameter("keyword"))
         assertEquals("2", captured[3].url.queryParameter("last_article_id"))
+        assertEquals("轨道", captured[3].url.queryParameter("keyword"))
+        assertEquals(listOf(10_000, 10_000, 45_000, 10_000), timeouts)
+    }
+
+    @Test
+    fun bookPackagesFollowPageNumbersAndStopOnRepeatedPages() = runBlocking {
+        val pages = mutableListOf<String?>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val page = chain.request().url.queryParameter("page")
+            pages.add(page)
+            val id = if (page == "1") 77 else 88
+            val body = """{"code":1,"data":{"page_items":[{"pack_id":$id,"book_count":3}],"page_over":false}}"""
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val packages = BookApi(ApiClient(client, { "http://test.local" })).getBookPackages()
+        assertEquals(listOf(77L, 88L), packages.map { it.packageId })
+        assertEquals(listOf("1", "2", "3"), pages)
     }
 
     @Test

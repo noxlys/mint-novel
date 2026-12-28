@@ -9,6 +9,7 @@ import com.pageturn.reader.core.network.strictString
 import com.pageturn.reader.core.network.strList
 import com.pageturn.reader.data.model.ArticleParagraph
 import com.pageturn.reader.data.model.ChapterBrief
+import com.pageturn.reader.data.model.StoryAdvance
 import com.pageturn.reader.data.model.StoryArticle
 import com.pageturn.reader.data.model.StoryBook
 import com.pageturn.reader.data.model.StoryBookDetail
@@ -60,7 +61,7 @@ class StoryApi(private val client: ApiClient) {
             author = raw["author"].strictString(),
             coverImg = cover.ifEmpty { "/static/cover/$bookId.svg" },
             intro = raw["intro_detail"].strictString(raw["intro"].strictString()),
-            chapterCount = raw["chapter_count"].jsLong(),
+            chapterCount = raw.catalogChapterCount(),
             chapters = (raw["chapter_simple_info"] as? JsonArray)?.mapNotNull { element ->
                 val c = element as? JsonObject ?: return@mapNotNull null
                 ChapterBrief(
@@ -68,7 +69,7 @@ class StoryApi(private val client: ApiClient) {
                     chapterNum = c["chapter_num"].jsLong(),
                     chapterTitle = c["chapter_title"].strictString(),
                     chapterTitleCn = c["chapter_title_cn"].strictString(),
-                    isOnline = c["is_online"].jsBoolean(),
+                    isOnline = raw.canOpenChapter(c),
                 )
             } ?: emptyList(),
         )
@@ -82,6 +83,7 @@ class StoryApi(private val client: ApiClient) {
                 versionId = v["versionId"].jsLong(1L),
                 originVersion = v["originVersion"].jsBoolean(),
                 name = v["name"].strictString("默认版本"),
+                resumeArticleId = v["resumeArticleId"].jsLong().takeIf { it > 0 },
             )
         } ?: emptyList()
         return StoryVersions(
@@ -98,14 +100,18 @@ class StoryApi(private val client: ApiClient) {
         val entryOut = entry?.firstNotNull("targetPageId")?.let { StoryEntry(it.jsLong()) }
         val pathNodes = (data["pathNodes"] as? JsonArray)?.mapNotNull { element ->
             val n = element as? JsonObject ?: return@mapNotNull null
-            val pageId = n["pageId"].jsLong(n["id"].jsLong())
+            val pageId = n.firstNotNull("pageId", "toPageId", "fromPageId", "id").jsLong()
             JsonObject(n + ("pageId" to JsonPrimitive(pageId)))
         } ?: emptyList()
         val storyPathObj = data["storyPath"] as? JsonObject ?: JsonObject(emptyMap())
         return StoryPathDetail(
             storyEntry = entryOut,
             pathNodes = pathNodes,
-            storyPath = StoryPath(isComplete = storyPathObj["isComplete"].jsBoolean()),
+            storyPath = StoryPath(
+                isComplete = storyPathObj["isComplete"].jsBoolean(),
+                resumePageId = storyPathObj["resumePageId"].jsLong().takeIf { it > 0 },
+                hasProgress = storyPathObj["hasProgress"]?.jsBoolean(),
+            ),
         )
     }
 
@@ -163,10 +169,12 @@ class StoryApi(private val client: ApiClient) {
         toPageId: Long? = null,
         content: String? = null,
         replayComponentId: Long? = null,
-    ) {
-        client.request(
+        restart: Boolean = false,
+    ): Long? {
+        val result = client.request(
             action = "interactive_story/replay",
             body = buildJsonObject {
+                if (restart) put("mode", "restart")
                 put("articleId", articleId)
                 versionId?.let { put("versionId", it) }
                 fromPageId?.let { put("fromPageId", it) }
@@ -175,6 +183,41 @@ class StoryApi(private val client: ApiClient) {
                 replayComponentId?.let { put("replayComponentId", it) }
             },
         )
+        require(result is JsonObject && result["success"] != JsonPrimitive(false)) { "重玩未确认" }
+        return result["versionId"].jsLong().takeIf { it > 0 }
+    }
+
+    /** PostgreSQL resolves the destination and commits the whole page in one request.
+     * A legacy SQLite success response has no destination, so the local reducer applies. */
+    suspend fun advanceStory(
+        articleId: Long,
+        bookId: Long,
+        versionId: Long,
+        fromPageId: Long,
+        componentId: Long? = null,
+        optionIndex: Long? = null,
+    ): StoryAdvance? {
+        val result = client.request(
+            action = "interactive_story/record_node",
+            body = buildJsonObject {
+                put("mode", "advance")
+                put("articleId", articleId)
+                put("bookId", bookId)
+                put("versionId", versionId)
+                put("fromPageId", fromPageId)
+                if (optionIndex != null) {
+                    put("replayComponentId", requireNotNull(componentId))
+                    put("content", optionIndex.toString())
+                }
+            },
+        )
+        require(result is JsonObject && result["success"] != JsonPrimitive(false)) { "进度未确认" }
+        if (!result.containsKey("nextArticleId") && !result.containsKey("nextPageId")) return null
+        val target = result["nextArticleId"].jsLong()
+        require(target > 0 && result.containsKey("nextPageId"))
+        val page = result["nextPageId"]?.takeUnless { it is JsonNull }?.jsLong()
+        require(page == null || page > 0)
+        return StoryAdvance(target, page)
     }
 
     suspend fun recordStoryNode(
@@ -192,6 +235,7 @@ class StoryApi(private val client: ApiClient) {
                 put("versionId", versionId)
                 put("pageId", pageId)
                 put("lessonId", lessonId)
+                put("fromPageId", 0)
             },
         )
     }
@@ -374,6 +418,8 @@ class StoryApi(private val client: ApiClient) {
                         if (targetLessonId != 0L && targetLessonId != pageLessonId) {
                             crossChapter = StoryCrossChapter(targetLessonId, targetPageId)
                             jumpToPageId = null
+                        } else if (jumpToPageId == null && targetPageId > 0L) {
+                            jumpToPageId = targetPageId
                         }
                     }
                     StoryOption(

@@ -71,10 +71,13 @@ async function main() {
   );
 
   let stderr = '';
+  const env = { ...process.env };
+  // The smoke test must never connect to the developer's PostgreSQL instance.
+  delete env.DATABASE_URL;
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
     cwd: __dirname,
     env: {
-      ...process.env,
+      ...env,
       HOST: '127.0.0.1',
       PORT: String(port),
       DB_PATH: dbPath,
@@ -130,7 +133,7 @@ async function main() {
     }
 
     // 3. Star word write/read/delete roundtrip
-    const testWord = 'ci_smoke_word';
+    const testWord = 'present';
     const addStar = await fetchJson(`${baseUrl}${API_PREFIX}/add_star_word`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -144,6 +147,9 @@ async function main() {
       Array.isArray(starsAfterAdd.data) && starsAfterAdd.data.some((item) => item.word === testWord),
       'Expected added star word to be returned',
     );
+    const saved = starsAfterAdd.data.find((item) => item.word === testWord);
+    assert.equal(JSON.parse(saved.word_attr).mean, '礼物');
+    assert.equal(saved.translate, 'test');
 
     const delStar = await fetchJson(`${baseUrl}${API_PREFIX}/del_star_word?word=${encodeURIComponent(testWord)}`);
     assert.equal(delStar.code, 1);

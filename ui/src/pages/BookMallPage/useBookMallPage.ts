@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getBookPackages, getBooks, getGrades, getTags } from '../../api/book'
+import { getBookPackages, getEveryBook, getGrades, getTags } from '../../api/book'
 
 export function useBookMallPage() {
   const [params, setParams] = useSearchParams()
@@ -9,7 +9,8 @@ export function useBookMallPage() {
 
   const booksQuery = useQuery({
     queryKey: ['book-mall', 'books'],
-    queryFn: () => getBooks({ page_size: 100 }),
+    queryFn: getEveryBook,
+    staleTime: 5 * 60_000,
   })
   const tagsQuery = useQuery({
     queryKey: ['book-mall', 'tags'],
@@ -22,6 +23,7 @@ export function useBookMallPage() {
   const packagesQuery = useQuery({
     queryKey: ['book-mall', 'packages'],
     queryFn: getBookPackages,
+    staleTime: 5 * 60_000,
   })
 
   const books = useMemo(() => booksQuery.data?.pageItems ?? [], [booksQuery.data])

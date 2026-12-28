@@ -5,6 +5,7 @@ plugins {
 }
 
 import java.util.Properties
+import groovy.json.JsonOutput
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('keystore.properties')
@@ -25,6 +26,17 @@ def resolveProp = { String propName, String envName, String fallback ->
 
 def appVersionName = resolveProp('versionName', 'APP_VERSION_NAME', '1.0.12')
 def appVersionCode = Integer.parseInt(resolveProp('versionCode', 'APP_VERSION_CODE', '10012'))
+
+def previewBuild = providers.gradleProperty('readerPreview').orNull?.toBoolean() ?: false
+def productionBase = 'https://193.112.22.24/mint'
+def apiBase = resolveProp('readerApiBase', 'READER_API_BASE', '').replaceAll('/+$', '')
+if (apiBase) {
+    def uri = new URI(apiBase)
+    if (!(uri.scheme in ['http', 'https']) || !uri.host || uri.rawUserInfo != null ||
+            uri.rawQuery != null || uri.rawFragment != null) {
+        throw new GradleException('readerApiBase must be an HTTP(S) base URL without credentials, query or fragment')
+    }
+}
 
 def releaseStorePath = resolveProp('androidKeystorePath', 'ANDROID_KEYSTORE_PATH', keystoreProperties['storeFile'] ?: '')
 def releaseStorePassword = resolveProp('androidKeystorePassword', 'ANDROID_KEYSTORE_PASSWORD', keystoreProperties['storePassword'] ?: '')
@@ -51,6 +63,8 @@ android {
 
     defaultConfig {
         applicationId 'com.pageturn.reader'
+        manifestPlaceholders.readerLabel = '@string/app_name'
+        buildConfigField 'boolean', 'READER_PREVIEW', 'false'
         minSdk 26
         targetSdk 35
         versionCode appVersionCode
@@ -70,7 +84,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (previewBuild) {
+                // Use the debug signing key, but keep the service URL fixed and WebView debugging off.
+                debuggable false
+                applicationIdSuffix '.preview'
+                versionNameSuffix '-preview'
+                manifestPlaceholders.readerLabel = '@string/app_name_preview'
+                buildConfigField 'boolean', 'READER_PREVIEW', 'true'
+            }
+            buildConfigField 'String', 'READER_API_BASE', JsonOutput.toJson(apiBase ?: (previewBuild ? productionBase : 'http://10.0.2.2:8787'))
+        }
         release {
+            buildConfigField 'String', 'READER_API_BASE', JsonOutput.toJson(apiBase ?: productionBase)
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }
@@ -96,6 +122,14 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+    }
+
+    testOptions {
+        unitTests.all {
+            // Each live contract run starts a fresh server on a random loopback port.
+            inputs.property('contractApiBase', providers.environmentVariable('MINT_TEST_API_BASE').orElse(''))
+            inputs.property('libraryApiBase', providers.environmentVariable('MINT_LIBRARY_API_BASE').orElse(''))
+        }
     }
 
     androidResources {

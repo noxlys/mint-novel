@@ -1,5 +1,7 @@
 package com.pageturn.reader.core.update
 
+import com.pageturn.reader.BuildConfig
+
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -81,6 +83,7 @@ class UpdateManager(
     private var pendingVersionCode: Long = 0L
 
     fun onForeground() {
+        if (BuildConfig.READER_PREVIEW) return
         if (pendingApk != null && canInstallPackages()) {
             val apk = pendingApk!!
             pendingApk = null

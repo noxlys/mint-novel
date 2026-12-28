@@ -58,6 +58,7 @@ class WordbookViewModel(private val graph: AppGraph) : ViewModel() {
                 _selected.value = emptySet()
                 _selecting.value = false
                 graph.queryCache.invalidate(listOf("words"))
+                graph.queryCache.invalidate(listOf("user", "stat"))
                 graph.queryCache.invalidate(listOf("article"))
             } catch (e: CancellationException) {
                 throw e

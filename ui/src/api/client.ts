@@ -1,4 +1,5 @@
 import { native } from '../lib/native'
+import { browserCredential, isCurrentReader, nativeRequest, updateReader } from './readerSession'
 
 const API_PREFIX = '/api/ireading/new_reading'
 
@@ -63,16 +64,28 @@ export async function request<T>(
   options: RequestOptions = {},
 ): Promise<T | null> {
   const { method = 'GET', query, body } = options
-  const url = new URL(`${native.apiBase()}${API_PREFIX}/${action}`, window.location.origin)
+  if (!/^[a-zA-Z0-9_]+(?:\/[a-zA-Z0-9_]+)*$/.test(action) || action === 'reader/session') {
+    throw new ApiError('无效的阅读接口', action)
+  }
+  if (window.__MINT_NATIVE_API__) {
+    return nativeRequest<T>(action, query, method === 'POST' ? body ?? {} : undefined)
+  }
+  const service = new URL(native.apiBase() || '/', window.location.origin)
+  if (service.search || service.hash || service.username || service.password) throw new ApiError('无效的服务地址', action)
+  const base = service.href.replace(/\/+$/, '')
+  const url = new URL(`${base}${API_PREFIX}/${action}`)
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
     }
   }
 
-  const init: RequestInit = { method }
+  const credential = await browserCredential(base)
+  const headers: Record<string, string> = {}
+  if (credential) headers.Authorization = 'Bearer ' + credential.token
+  const init: RequestInit = { method, headers, redirect: 'error', credentials: 'omit' }
   if (method !== 'GET') {
-    init.headers = { 'Content-Type': 'application/json' }
+    headers['Content-Type'] = 'application/json'
     init.body = JSON.stringify(body ?? {})
   }
 
@@ -83,11 +96,23 @@ export async function request<T>(
     throw new ApiError(err instanceof Error ? err.message : '网络请求失败', action)
   }
   if (!res.ok) {
-    throw new ApiError(`HTTP ${res.status}`, action)
+    const failure = res.status === 401 || action.startsWith('reader/') ? await res.json().catch(() => null) : null
+    if (res.status === 401 && credential) {
+      if (failure?.reason === 'invalid_device') updateReader(base, credential, null)
+      throw new ApiError('暂时无法验证阅读身份，请稍后重试', action)
+    }
+    if (res.status === 503 && credential) throw new ApiError('阅读服务暂不可用，请稍后重试', action)
+    throw new ApiError(failure?.message || `HTTP ${res.status}`, action)
   }
   const envelope = (await res.json()) as ApiEnvelope<T>
+  if (credential && !isCurrentReader(base, credential)) {
+    throw new ApiError('阅读身份已切换，请刷新', action)
+  }
   if (envelope.code !== 1) {
     throw new ApiError(envelope.message || envelope.msg || '接口返回异常', action)
+  }
+  if (credential && (action === 'reader/accept' || action === 'reader/status')) {
+    updateReader(base, credential, Number((envelope.data as { readerId?: number })?.readerId))
   }
   return envelope.data ?? null
 }
